@@ -1,151 +1,82 @@
-# Development Notes
+# Development
 
-## Project Structure
+## Project structure
 
-- `cheers.swift` - Main Swift source code for the CLI tool
-- `Makefile` - Build configuration for creating the app bundle
-- `justfile` - Task automation and release management
-- `Cheers.iconset/` - Icon source files (PNG format)
-- `Cheers.icns` - Compiled icon file for macOS
-- `build/` - Build output directory (git-ignored)
+```
+Package.swift            Swift Package manifest (swift-argument-parser dependency)
+Sources/cheers/
+  main.swift             Entry point; routes notification-click relaunches
+  Cheers.swift           Root command (version, subcommands)
+  SendCommand.swift      `cheers send` (default) — flags and validation
+  RunCommand.swift       `cheers run` — wrap a command, notify on completion
+  SoundsCommand.swift    `cheers sounds` — list available sounds
+  Notifier.swift         Notification sending, --wait response handling
+  ClickHandler.swift     Handles clicks that relaunch the app after exit
+  SoundLibrary.swift     Sound discovery/resolution across all sound dirs
+  Config.swift           ~/.config/cheers/config defaults
+Support/Info.plist.in    Bundle plist template (__VERSION__ substituted)
+Sounds/*.aiff            Bundled sounds (generated, committed)
+scripts/make_sounds.py   Sound synthesis script (stdlib-only Python)
+Makefile                 Build + bundle assembly
+justfile                 Task automation (build, test, release, sounds)
+test.sh                  Smoke tests (SEND=1 adds live notification tests)
+```
 
-## Building from Source
+## Requirements
 
-### Prerequisites
+- macOS 13+ (Ventura)
+- Xcode Command Line Tools (Swift 5.9+)
+- Just, optional: `brew install just`
 
-- macOS 10.14 (Mojave) or later
-- Xcode Command Line Tools
-- Just (optional, for task automation): `brew install just`
-
-### Build Commands
+## Building
 
 ```bash
-# Build the app bundle
-make build
-
-# Or using just
-just build
-
-# Clean and rebuild
-make clean && make build
+make build                 # builds and assembles build/cheers.app
+make build VERSION=2.1.0   # stamp a specific version
+just build                 # same
 ```
+
+`swift build` alone produces a bare binary useful for testing argument
+parsing, but it cannot post notifications — macOS requires a bundle
+identifier, so notification features need the app bundle from `make build`.
 
 ## Testing
 
 ```bash
-# Run the test (sends a test notification)
-make test
-
-# Or using just
-just test
-just quick-test
+just test        # build + non-interactive smoke tests
+just test-live   # also fires real notifications (needs permission)
 ```
 
-## Release Process
-
-The release process is fully automated through GitHub Actions:
+Things that need a human: clicking a notification (URL open / --execute /
+relaunch handling), action buttons, and the reply field. Quick manual pass:
 
 ```bash
-# Create and publish a new release
-just release 1.0.5
+CHEERS=build/cheers.app/Contents/MacOS/cheers
+$CHEERS -t "Click me" -m "should open GitHub" -o https://github.com
+$CHEERS -t "Choose" -m "pick one" --actions "Yes,No" --wait; echo "exit=$?"
+$CHEERS -t "Reply" -m "type something" --reply
 ```
 
-This command will:
-1. Build and test locally
-2. Create a git tag
-3. Push to GitHub
-4. Trigger GitHub Actions to:
-   - Build release artifacts
-   - Create a GitHub release
-   - Calculate SHA256 for the source tarball
-   - Automatically update the Homebrew formula
+## How click handling works
 
-### Manual Release Steps
+`--open`/`--execute` payloads are stored in the notification's `userInfo`,
+which macOS persists with the delivered notification. If the sending process
+has already exited when the user clicks, macOS relaunches `cheers.app` from
+launchd; `main.swift` detects that launch (no args, parent is launchd, no TTY)
+and routes to `ClickHandler`, which executes the stored payload and exits.
+With `--wait`, the original process is still alive and handles the response
+directly.
 
-If you need to release manually:
+## Sounds
 
-1. Update version in code if needed
-2. Build and test: `just build && just test`
-3. Create tag: `git tag -a v1.0.5 -m "Release v1.0.5"`
-4. Push tag: `git push origin v1.0.5`
-5. GitHub Actions will handle the rest
+Bundled sounds are synthesized — see `scripts/make_sounds.py`. Regenerate with
+`just sounds`, audition with `just play-sounds`. The generated `.aiff` files
+are committed so builds don't require Python.
 
-## Homebrew Formula
-
-The Homebrew formula is maintained in a separate repository:
-- Repository: `xorvo/homebrew-tap`
-- Formula: `Formula/cheers.rb`
-
-The formula is automatically updated when a new release is created through the GitHub Actions workflow.
-
-### Testing Formula Locally
+## Releasing
 
 ```bash
-# Test the formula
-just test-formula
-
-# Or manually
-brew install --build-from-source ../homebrew-tap/Formula/cheers.rb
+just release 2.1.0
 ```
 
-## Icon Management
-
-See [icon-update.md](./icon-update.md) for detailed instructions on updating the application icon.
-
-Quick commands:
-```bash
-# Validate iconset
-just validate-iconset
-
-# Generate icns from iconset
-just generate-icon
-```
-
-## Code Signing
-
-The app is automatically code-signed during the build process using ad-hoc signing:
-```bash
-codesign -s - --force --deep build/cheers.app
-```
-
-This allows the app to run without Gatekeeper warnings on the local machine.
-
-## Notification Permissions
-
-On first run, macOS will prompt for notification permissions. Users need to:
-1. Go to System Settings > Notifications
-2. Find "cheers" in the application list
-3. Enable notifications
-
-## Troubleshooting
-
-### Build Issues
-
-- Ensure Xcode Command Line Tools are installed: `xcode-select --install`
-- Clean build directory: `make clean` or `just clean`
-
-### Notification Not Appearing
-
-- Check notification permissions in System Settings
-- Ensure Do Not Disturb is not enabled
-- Try with sound: `cheers "Test" --sound Glass`
-
-### Icon Not Updating
-
-See the Troubleshooting section in [icon-update.md](./icon-update.md)
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## Architecture Notes
-
-The app is built as a simple Swift CLI tool wrapped in a minimal macOS app bundle. This approach:
-- Allows command-line usage
-- Provides proper notification permissions through the app bundle
-- Enables custom icons in notifications
-- Maintains a small binary size (~50KB)
+See [release-process.md](release-process.md).

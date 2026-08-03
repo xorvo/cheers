@@ -1,0 +1,145 @@
+import ArgumentParser
+import Foundation
+
+struct Send: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "send",
+        abstract: "Send a notification (default subcommand).",
+        discussion: """
+            The message is required — pass it as a positional argument or with -m/--message.
+
+            CLICK BEHAVIOR:
+              --open and --execute are stored inside the notification itself, so they
+              work even after cheers exits: clicking the banner relaunches cheers in
+              the background to open the URL / run the command.
+
+            WAITING FOR A RESPONSE (--wait):
+              cheers stays alive and reports what happened on stdout:
+                clicked        the notification body was clicked
+                <action name>  that action button was chosen
+                <reply text>   the user's reply (with --reply)
+              Exit codes: 0 = responded, 2 = dismissed, 3 = timed out.
+              --actions, --reply, and --timeout all imply --wait.
+
+            UPDATABLE NOTIFICATIONS (--id):
+              Sending again with the same --id replaces the previous notification
+              in place — handy for progress updates.
+            """
+    )
+
+    @Argument(help: "The notification message (alternative to -m/--message).")
+    var messageArgument: String?
+
+    @Option(name: [.customShort("m"), .long, .customLong("message", withSingleDash: true)],
+            help: "Notification message.")
+    var message: String?
+
+    @Option(name: [.customShort("t"), .long, .customLong("title", withSingleDash: true)],
+            help: "Notification title. (default: Cheers)")
+    var title: String?
+
+    @Option(name: [.customShort("s"), .long, .customLong("subtitle", withSingleDash: true)],
+            help: "Notification subtitle.")
+    var subtitle: String?
+
+    @Option(name: [.long, .customLong("sound", withSingleDash: true)],
+            help: "Sound name (see `cheers sounds`), 'default', or 'none'. Unknown names fall back to the default sound with a warning.")
+    var sound: String?
+
+    @Option(name: [.customShort("o"), .long, .customLong("open", withSingleDash: true)],
+            help: "URL to open when the notification is clicked.")
+    var open: String?
+
+    @Option(name: [.customShort("e"), .long, .customLong("execute", withSingleDash: true)],
+            help: "Shell command to run when the notification is clicked.")
+    var execute: String?
+
+    @Option(name: [.customShort("i"), .long, .customLong("image", withSingleDash: true)],
+            help: "Path to an image to attach to the notification.")
+    var image: String?
+
+    @Option(name: .long,
+            help: "Stable identifier — resending with the same id replaces the notification.")
+    var id: String?
+
+    @Option(name: .long,
+            help: "Comma-separated action button labels (e.g. \"Approve,Reject\"). Implies --wait.")
+    var actions: String?
+
+    @Flag(name: .long, help: "Add a reply text field. The reply is printed to stdout. Implies --wait.")
+    var reply: Bool = false
+
+    @Option(name: .long, help: "Placeholder text for the --reply field.")
+    var replyPlaceholder: String?
+
+    @Flag(name: .long, help: "Stay alive and report the user's response (see exit codes above).")
+    var wait: Bool = false
+
+    @Option(name: .long, help: "Give up waiting after this many seconds (exit 3). Implies --wait.")
+    var timeout: Double?
+
+    func validate() throws {
+        if resolvedMessage == nil {
+            throw ValidationError(
+                "a message is required. Pass it as a positional argument (cheers \"hello\") or with -m/--message.")
+        }
+        if let open, URL(string: open)?.scheme == nil {
+            throw ValidationError(
+                "'\(open)' is not a valid URL for --open. Include a scheme, e.g. https://example.com.")
+        }
+        if let image, !FileManager.default.fileExists(atPath: (image as NSString).expandingTildeInPath) {
+            throw ValidationError("--image file not found: \(image)")
+        }
+        if let timeout, timeout <= 0 {
+            throw ValidationError("--timeout must be a positive number of seconds.")
+        }
+    }
+
+    private var resolvedMessage: String? { message ?? messageArgument }
+
+    func run() throws {
+        let config = Config.load()
+        let actionLabels = (actions ?? "")
+            .split(separator: ",")
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }
+
+        let shouldWait = wait || !actionLabels.isEmpty || reply || timeout != nil
+
+        let request = NotificationRequest(
+            title: title ?? config["title"] ?? "Cheers",
+            message: resolvedMessage!,
+            subtitle: subtitle,
+            sound: SoundLibrary.resolve(sound ?? config["sound"], warnUnknown: true),
+            openURL: open,
+            execute: execute,
+            imagePath: image.map { ($0 as NSString).expandingTildeInPath },
+            identifier: id,
+            actions: actionLabels,
+            reply: reply,
+            replyPlaceholder: replyPlaceholder,
+            reportDismissal: shouldWait
+        )
+
+        let notifier = try Notifier.authorized()
+        try notifier.send(request)
+
+        if shouldWait {
+            let outcome = notifier.waitForResponse(timeout: timeout)
+            switch outcome {
+            case .responded(let output):
+                if let output { print(output) }
+                Foundation.exit(0)
+            case .dismissed:
+                FileHandle.standardError.write(Data("dismissed\n".utf8))
+                Foundation.exit(2)
+            case .timedOut:
+                FileHandle.standardError.write(Data("timeout: no response within \(Int(timeout ?? 0))s\n".utf8))
+                Foundation.exit(3)
+            }
+        } else {
+            // Brief grace period so the banner is reliably handed off before exit.
+            notifier.linger(seconds: 0.5)
+        }
+    }
+}
