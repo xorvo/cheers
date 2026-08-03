@@ -23,12 +23,15 @@ build:
 	@codesign -s - --force $(APP)
 	@echo "✅ Build complete: $(APP)"
 
+# The bin entry is an exec wrapper, not a symlink: Bundle.main doesn't resolve
+# through symlinks, which breaks bundle identity and therefore notifications.
 install: build
 	@echo "Installing app bundle..."
 	@mkdir -p /usr/local/opt /usr/local/bin
 	@rm -rf /usr/local/opt/$(APPNAME).app
 	@cp -R $(APP) /usr/local/opt/
-	@ln -sf /usr/local/opt/$(APPNAME).app/Contents/MacOS/$(APPNAME) /usr/local/bin/$(APPNAME)
+	@printf '#!/bin/bash\nexec "/usr/local/opt/$(APPNAME).app/Contents/MacOS/$(APPNAME)" "$$@"\n' > /usr/local/bin/$(APPNAME)
+	@chmod +x /usr/local/bin/$(APPNAME)
 	@echo "✅ Installed to /usr/local/bin/$(APPNAME)"
 
 clean:
