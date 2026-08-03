@@ -7,7 +7,9 @@ let package = Package(
         .macOS(.v13)
     ],
     dependencies: [
-        .package(url: "https://github.com/apple/swift-argument-parser.git", from: "1.4.0")
+        // Pinned below 1.6: newer releases assume a bleeding-edge Swift
+        // toolchain (compiler/stdlib mismatch breaks builds on older CLT).
+        .package(url: "https://github.com/apple/swift-argument-parser.git", "1.4.0"..<"1.6.0")
     ],
     targets: [
         .executableTarget(
