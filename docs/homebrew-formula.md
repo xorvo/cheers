@@ -35,7 +35,8 @@ class Cheers < Formula
   sha256 "REPLACED_BY_CI"
   license "MIT"
 
-  depends_on macos: :ventura
+  # No `depends_on macos:` — newer Homebrew disables that call in formulas
+  # with no replacement. Unsupported macOS versions fail at compile time.
 
   def install
     # --disable-sandbox: SPM's own build sandbox can't nest inside Homebrew's
