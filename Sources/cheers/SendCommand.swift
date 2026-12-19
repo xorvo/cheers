@@ -58,6 +58,18 @@ struct Send: ParsableCommand {
             help: "Path to an image to attach to the notification.")
     var image: String?
 
+    @Option(name: .long, help: "Group related banners in Notification Center without replacing them.")
+    var thread: String?
+
+    @Option(name: .long, help: "Select this file or folder in Finder on click. Never launches the file.")
+    var reveal: String?
+
+    @Option(name: .long, help: "Attach a small Quick Look thumbnail when available. Falls back to text.")
+    var preview: String?
+
+    @Flag(name: .long, help: "Print the resolved banner as JSON without sending or requesting permission.")
+    var dryRun = false
+
     @Option(name: .long,
             help: "Stable identifier — resending with the same id replaces the notification.")
     var id: String?
@@ -90,9 +102,22 @@ struct Send: ParsableCommand {
         if let image, !FileManager.default.fileExists(atPath: (image as NSString).expandingTildeInPath) {
             throw ValidationError("--image file not found: \(image)")
         }
+        if reveal != nil && (open != nil || execute != nil) {
+            throw ValidationError("--reveal cannot be combined with --open or --execute.")
+        }
+        if let reveal, !FileManager.default.fileExists(atPath: absolute(reveal)) {
+            throw ValidationError("--reveal needs an existing file or directory.")
+        }
+        if preview != nil && image != nil {
+            throw ValidationError("Choose --preview or --image.")
+        }
         if let timeout, timeout <= 0 {
             throw ValidationError("--timeout must be a positive number of seconds.")
         }
+    }
+
+    private func absolute(_ path: String) -> String {
+        URL(fileURLWithPath: (path as NSString).expandingTildeInPath).standardizedFileURL.path
     }
 
     private var resolvedMessage: String? { message ?? messageArgument }
@@ -115,11 +140,30 @@ struct Send: ParsableCommand {
             execute: execute,
             imagePath: image.map { ($0 as NSString).expandingTildeInPath },
             identifier: id,
+            thread: thread,
+            revealPath: reveal.map(absolute),
+            previewPath: preview.map(absolute),
             actions: actionLabels,
             reply: reply,
             replyPlaceholder: replyPlaceholder,
             reportDismissal: shouldWait
         )
+
+        if dryRun {
+            let fields: [String: String?] = [
+                "title": request.title, "message": request.message, "subtitle": request.subtitle,
+                "id": id, "thread": thread, "open": open, "reveal": request.revealPath,
+                "preview": request.previewPath, "image": request.imagePath,
+                "execute": execute, "sound": sound ?? config["sound"]
+            ]
+            var payload: [String: Any] = fields.compactMapValues { $0 }
+            payload["actions"] = actionLabels
+            payload["reply"] = reply
+            payload["wait"] = shouldWait
+            let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
+            print(String(decoding: data, as: UTF8.self))
+            return
+        }
 
         let notifier = try Notifier.authorized()
         try notifier.send(request)

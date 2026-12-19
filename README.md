@@ -38,6 +38,10 @@ cheers -t "Backup" -m "Copying files… 1/3" --id backup
 cheers -t "Backup" -m "Verifying… 2/3"     --id backup
 cheers -t "Backup" -m "Done ✅ 3/3"         --id backup --sound Success
 
+# Keep a workspace together. Replace the banner for one conversation.
+cheers send --thread research --id research-42 --preview report.pdf --reveal report.pdf "Report ready"
+cheers send --dry-run --open https://example.com/reports "Review the report"
+
 # Attach an image
 cheers -t "Screenshot diff" -m "2 pixels changed" --image diff.png
 ```
@@ -53,6 +57,10 @@ cheers -t "Screenshot diff" -m "2 pixels changed" --image diff.png
 | `-o, --open` | URL to open on click |
 | `-e, --execute` | Shell command to run on click |
 | `-i, --image` | Attach an image |
+| `--thread` | Group related notifications in Notification Center |
+| `--reveal` | Select a file or folder in Finder on click. Cannot combine with `--open` or `--execute` |
+| `--preview` | Generate a small Quick Look thumbnail when possible, with a text fallback |
+| `--dry-run` | Print the resolved banner as JSON without requesting permission or posting |
 | `--id` | Stable id — resending replaces the notification in place |
 | `--actions` | Comma-separated button labels (implies `--wait`) |
 | `--reply` | Add a reply field; the reply prints to stdout (implies `--wait`) |
@@ -68,12 +76,14 @@ terminal-notifier muscle memory works.
 
 ## Sounds
 
-Cheers bundles its own synthesized set — `Clink` (the signature 🥂), `Success`,
-`Failure`, and `Pop` — alongside all system sounds. `cheers run` picks
-`Success`/`Failure` automatically. List everything with:
+Cheers includes eight original cues. Try `Pebble` for frequent updates,
+`Bloom` for finished work, or `Knock` for a request. `cheers run` automatically
+uses `Success` and `Failure`.
 
 ```bash
-cheers sounds
+cheers sounds                               # List bundled, user and system sounds
+cheers sounds --play Pebble Bloom Knock      # Listen without posting notifications
+cheers "Report ready" --sound Bloom
 ```
 
 Add your own by dropping `.aiff` files into `~/Library/Sounds`. Details in

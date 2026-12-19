@@ -2,24 +2,46 @@
 
 ## Bundled sounds
 
-cheers ships four synthesized sounds inside the app bundle:
+Preview any sequence locally without posting notifications.
 
-| Name | Character | Suggested use |
-|------|-----------|---------------|
-| `Clink` | Two glass strikes — the cheers signature | Celebrations, deploys |
-| `Success` | Rising three-note bell arpeggio | Successful builds/jobs |
-| `Failure` | Soft descending minor tone | Failed builds/jobs |
-| `Pop` | Short rounded pop | Low-key status updates |
+```bash
+cheers sounds --play Pebble Bloom Clink Pop Success Failure Knock Drift
+```
 
-`cheers run` uses `Success`/`Failure` automatically.
+| Name | Duration | Character | Suggested use |
+|------|----------|-----------|---------------|
+| `Pebble` | 410 ms | Small wooden tap with a soft overtone | Frequent updates |
+| `Bloom` | 1180 ms | Electric piano chord opening into a high note | Finished work |
+| `Clink` | 820 ms | Two glass strikes with a warm low note | Celebrations |
+| `Pop` | 290 ms | Rounded pitch drop | Quick acknowledgments |
+| `Success` | 870 ms | Rising chime with a soft chord underneath | Successful jobs |
+| `Failure` | 790 ms | Muted descending pair | Failed jobs |
+| `Knock` | 460 ms | Two dry taps | Requests for input |
+| `Drift` | 1360 ms | Slowly swelling chord | Quiet reminders |
 
-They are generated — not recorded — by `scripts/make_sounds.py`, a
-stdlib-only Python script doing additive synthesis (decaying sine partials
-with inharmonic ratios for the glass timbre), rendered to WAV and converted
-to AIFF with macOS's built-in `afconvert`. This keeps them licensing-clean
-and reproducible. Regenerate with `just sounds`; audition with
-`just play-sounds`. The `.aiff` files are committed so builds don't need
-Python.
+`cheers run` uses `Success` and `Failure` automatically. To change the pair for
+a particular command, use `cheers run --sound-success Bloom --sound-failure Knock -- make`.
+
+## Rendering and comparison
+
+`scripts/make_sounds.py` synthesizes the cues from scratch with Python's
+standard library. Each instrument has its own overtones and decay times.
+Short reflections, a little pitch movement and filtered noise give the
+notes texture. The renderer balances the loudest 100 ms of each cue,
+limits peaks and fades the tail to silence. It writes 44.1 kHz mono
+16-bit AIFF files. Builds use the bundled files directly.
+
+```bash
+just sounds
+just play-sounds
+python3 scripts/sound_gallery.py build/sounds.html
+open build/sounds.html
+```
+
+The gallery embeds the audio and works offline. Create the output directory
+first if needed. To add comparison buttons, pass `--compare /path/to/old/Sounds`
+with the previous mono AIFF files. The page attenuates louder originals for
+comparison. The source files stay unchanged.
 
 ## Sound resolution
 
@@ -31,8 +53,8 @@ Python.
 4. `/System/Library/Sounds` (Glass, Ping, Basso, …)
 
 `cheers sounds` lists everything available. Special values: `default`
-(system default sound) and `none` (silent — also the behavior when `--sound`
-is omitted). Unknown names fall back to `default` with a warning on stderr
+(system default sound) and `none` (silent, also the default for `send`
+when no sound is configured). Unknown names fall back to `default` with a warning on stderr
 listing all valid names.
 
 ## Adding your own
@@ -45,5 +67,5 @@ cp MySound.aiff ~/Library/Sounds/
 cheers "Custom!" --sound MySound
 ```
 
-To add a new bundled sound, add a generator function to
-`scripts/make_sounds.py`, run `just sounds`, and commit the new `.aiff`.
+To add a new bundled sound, register the design in `scripts/make_sounds.py`
+and `scripts/sound_gallery.py`, run `just sounds`, and commit the new `.aiff`.

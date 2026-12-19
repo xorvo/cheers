@@ -39,8 +39,8 @@ enum SoundLibrary {
         guard let name, name.lowercased() != "none" else { return nil }
         if name.lowercased() == "default" { return .default }
 
-        if let fileName = findFile(named: name) {
-            return UNNotificationSound(named: UNNotificationSoundName(rawValue: fileName))
+        if let url = findFile(named: name) {
+            return UNNotificationSound(named: UNNotificationSoundName(rawValue: url.lastPathComponent))
         }
 
         if warnUnknown {
@@ -55,15 +55,15 @@ enum SoundLibrary {
     }
 
     /// Case-insensitive lookup across all sound directories.
-    /// Returns the actual file name (e.g. "Glass.aiff") or nil.
-    private static func findFile(named name: String) -> String? {
+    /// Use the same file for preview and notification lookup.
+    static func findFile(named name: String) -> URL? {
         let target = (name as NSString).deletingPathExtension.lowercased()
         for source in sources {
             guard let files = soundFiles(in: source.url) else { continue }
             if let match = files.first(where: {
                 ($0 as NSString).deletingPathExtension.lowercased() == target
             }) {
-                return match
+                return source.url?.appendingPathComponent(match)
             }
         }
         return nil

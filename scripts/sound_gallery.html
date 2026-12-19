@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cheers · Sound library</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f7f6f1;color:#222a26;font:15px/1.45 -apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+main{width:min(940px,92%);margin:36px auto}
+header,nav,footer,.top,.track,.controls{display:flex;align-items:center;gap:14px}
+header,footer,nav,.top{justify-content:space-between}
+header{margin-bottom:20px}
+.brand{display:flex;gap:9px;align-items:center;font:bold 15px system-ui;letter-spacing:-.4px}
+.logo{display:flex;align-items:center;gap:3px;transform:rotate(15deg)}
+.logo i{width:4px;border-radius:4px;height:12px;background:#187364}
+.logo i:nth-child(2){height:24px}.logo i:nth-child(3){height:18px}
+h1{font:normal clamp(36px,6vw,58px)/1.08 Georgia,serif;letter-spacing:-.05em;margin:0}
+nav{margin:0 0 26px}
+button{cursor:pointer;font:inherit;color:inherit;border:0;padding:0;background:none;white-space:nowrap}
+button:focus-visible{outline:3px solid #217495;outline-offset:4px}
+button:hover{filter:brightness(.84)}
+#all,.play{display:inline-flex;align-items:center;justify-content:center;background:#202e28;color:white;border-radius:40px}
+#all{height:44px;padding:0 19px;gap:10px;font-weight:550;font-size:14px}
+#all:before,.play:before{content:"";width:0;height:0;border:6px solid transparent;border-left:10px solid currentColor;border-right:none;margin-left:2px}
+#all.active:before,.play.active:before{width:10px;height:10px;border:0;background:currentColor;border-radius:2px;margin:0}
+.controls{font-size:13px;color:#58655f;gap:8px}
+input{accent-color:#187364;width:95px}
+section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+article{background:#fffefa;padding:16px 20px;border:1px solid #e6e4dd;border-radius:18px;transition:border-color .15s}
+article.on{border-color:var(--ink)}
+h2{margin:0;font-size:19px;letter-spacing:-.6px;font-weight:600}
+small,code,.copy{font:12px ui-monospace,monospace}
+small{color:#6a6c65}
+p{margin:2px 0 12px;color:#61655f;font-size:14px}
+.play{background:var(--ink);width:40px;height:40px;flex:none}
+.wave{width:100%;min-width:0;height:40px;color:var(--ink)}
+.wave svg{display:block;height:100%;width:100%;fill:currentColor;opacity:.74}
+.wave:hover svg,.on svg{opacity:1}
+.old{font-size:12px;color:#575e57;text-decoration:underline;text-underline-offset:3px}
+.old.active{color:var(--ink);font-weight:650}
+.copy{color:var(--ink);background:color-mix(in srgb,var(--ink) 8%,white);padding:5px 9px;border-radius:7px}
+.copy:before{content:"⧉";margin-right:5px}
+footer{align-items:start;color:#606761;font-size:13px;margin:20px 2px;flex-wrap:wrap}
+#status{color:#187364;font-weight:550}
+@media(max-width:700px){section{grid-template-columns:1fr}main{margin:22px auto}article{padding:16px}nav{margin-bottom:16px}#all{padding:0 14px}}
+@media(max-width:420px){h1{font-size:32px}nav{gap:5px}.track{gap:9px}}
+</style>
+<main>
+<header><span class="brand"><span class="logo"><i></i><i></i><i></i></span>Cheers</span>
+<label class="controls">Volume <input type="range" min="0" max="100" value="70" id="volume"></label></header>
+<nav><h1>Sound library</h1><button id="all">Play all</button></nav>
+<section></section>
+<footer><div>Click a flag to copy it. <span id="compare">Originals are leveled for comparison.</span></div><span role="status" id="status">Ready</span></footer>
+</main>
+<script>
+const cues=__CUES__;
+const grid=document.querySelector('section'),all=document.querySelector('#all'),
+  volume=document.querySelector('#volume'),message=document.querySelector('#status');
+const player=new Audio();
+let timer,playing=-1,original=false,sequence=false;
+player.volume=volume.value/100;
+volume.oninput=()=>player.volume=volume.value/100;
+document.querySelector('#compare').hidden=!cues.some(c=>c.old);
+function bars(clip){
+  return '<svg viewBox="0 0 320 40" preserveAspectRatio="none" aria-hidden="true">'+
+    clip.bars.map((v,i)=>{let h=Math.max(2,v);return '<rect rx="1.3" x="'+(4*i)+'" y="'+(20-h/2)+'" width="2.6" height="'+h+'"/>'}).join('')+'</svg>';
+}
+cues.forEach((cue,i)=>{
+  const el=document.createElement('article');
+  el.style.setProperty('--ink',cue.color);
+  el.innerHTML=`<div class="top"><h2>${cue.name} <small>${cue.clip.ms} ms</small></h2>
+    <button class="copy" title="Copy sound flag">--sound ${cue.name}</button></div>
+    <p>${cue.description}</p><div class="track"><button class="play" aria-label="Play ${cue.name}"></button>
+    <button class="wave" aria-label="Listen to ${cue.name}">${bars(cue.clip)}</button>
+    ${cue.old?'<button class="old" aria-label="Play original '+cue.name+'">Original</button>':''}</div>`;
+  el.querySelector('.copy').onclick=async e=>{
+    const text=e.currentTarget.textContent;
+    try{await navigator.clipboard.writeText(text);message.textContent='Copied '+text}
+    catch{message.textContent=text}
+  };
+  el.querySelector('.play').onclick=el.querySelector('.wave').onclick=()=>toggle(i,false);
+  if(cue.old)el.querySelector('.old').onclick=()=>toggle(i,true);
+  grid.append(el);
+});
+function stop(){
+  clearTimeout(timer);
+  player.pause();
+  playing=-1;sequence=false;
+  grid.querySelectorAll('.on,.active').forEach(el=>el.classList.remove('on','active'));
+  all.textContent='Play all';all.classList.remove('active');
+  message.textContent='Ready';
+}
+function toggle(i,old){
+  if(playing===i&&original===old)stop();
+  else play(i,old,false);
+}
+function play(i,old,series){
+  stop();
+  playing=i;original=old;sequence=series;
+  const cue=cues[i],el=grid.children[i];
+  if(series){all.textContent='Stop';all.classList.add('active')}
+  el.classList.add('on');
+  el.querySelector(old?'.old':'.play').classList.add('active');
+  message.textContent=(old?'Original ':'Playing ')+cue.name;
+  player.src=(old?cue.old:cue.clip).src;
+  player.play().catch(e=>{if(e.name!=='AbortError'){stop();message.textContent='Playback unavailable'}});
+}
+player.onended=()=>{
+  if(sequence&&playing+1<cues.length)timer=setTimeout(()=>play(playing+1,false,true),320);
+  else stop();
+};
+all.onclick=()=>sequence?stop():play(0,false,true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')stop()});
+</script>
+</html>

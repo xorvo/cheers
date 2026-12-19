@@ -1,4 +1,5 @@
 import AppKit
+import QuickLookThumbnailing
 import Foundation
 import UserNotifications
 
@@ -11,6 +12,9 @@ struct NotificationRequest {
     var execute: String?
     var imagePath: String?
     var identifier: String?
+    var thread: String?
+    var revealPath: String?
+    var previewPath: String?
     var actions: [String] = []
     var reply: Bool = false
     var replyPlaceholder: String?
@@ -48,6 +52,7 @@ enum NotifierError: Error, CustomStringConvertible {
 /// whichever cheers process handles the click — even long after the sender exits.
 enum PayloadKey {
     static let open = "cheers.open"
+    static let reveal = "cheers.reveal"
     static let execute = "cheers.execute"
 }
 
@@ -84,13 +89,21 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.body = request.message
         if let subtitle = request.subtitle { content.subtitle = subtitle }
         content.sound = request.sound
+        if let thread = request.thread { content.threadIdentifier = thread }
 
         var userInfo: [String: Any] = [:]
         if let url = request.openURL { userInfo[PayloadKey.open] = url }
         if let command = request.execute { userInfo[PayloadKey.execute] = command }
+        if let path = request.revealPath { userInfo[PayloadKey.reveal] = path }
         content.userInfo = userInfo
 
-        if let attachment = try Self.attachment(for: request.imagePath) {
+        // Keep the staged copy alive until Notification Center has accepted it.
+        // It may move the copy while adding the request.
+        let staged = request.previewPath.flatMap(Self.thumbnail)
+        defer { if let staged { try? FileManager.default.removeItem(at: staged) } }
+        if let staged, let preview = try? UNNotificationAttachment(identifier: "cheers.preview", url: staged) {
+            content.attachments = [preview]
+        } else if let attachment = try Self.attachment(for: request.imagePath) {
             content.attachments = [attachment]
         }
 
@@ -155,6 +168,33 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         return categoryID
     }
 
+    // Always attach a private, bounded copy. A slow provider or unsupported
+    // file type must not prevent delivery of the notification itself.
+    static func thumbnail(_ path: String) -> URL? {
+        let url = URL(fileURLWithPath: path)
+        guard (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true else { return nil }
+        let generator = QLThumbnailGenerator.shared
+        let request = QLThumbnailGenerator.Request(fileAt: url, size: CGSize(width: 640, height: 400),
+                                                   scale: 1, representationTypes: .thumbnail)
+        let ready = DispatchSemaphore(value: 0)
+        var image: CGImage?
+        generator.generateBestRepresentation(for: request) { thumbnail, _ in
+            image = thumbnail?.cgImage
+            ready.signal()
+        }
+        guard ready.wait(timeout: .now() + 1.5) == .success else {
+            generator.cancel(request)
+            return nil
+        }
+        guard let image, let data = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])
+        else { return nil }
+        let staging = FileManager.default.temporaryDirectory.appendingPathComponent("cheers-\(UUID().uuidString).png")
+        do {
+            try data.write(to: staging, options: .withoutOverwriting)
+            return staging
+        } catch { return nil }
+    }
+
     /// The system moves attachment files into its own store, so attach a copy.
     private static func attachment(for path: String?) throws -> UNNotificationAttachment? {
         guard let path else { return nil }
@@ -206,6 +246,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Opens the stored URL and/or runs the stored command from a notification click.
     static func runPayload(_ userInfo: [AnyHashable: Any]) {
+        if let path = userInfo[PayloadKey.reveal] as? String {
+            NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            return
+        }
         if let urlString = userInfo[PayloadKey.open] as? String, let url = URL(string: urlString) {
             NSWorkspace.shared.open(url)
         }

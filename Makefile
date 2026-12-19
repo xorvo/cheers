@@ -1,5 +1,5 @@
 APPNAME    = cheers
-VERSION   ?= 2.0.0
+VERSION   ?= 2.1.0
 # Extra flags for `swift build` (Homebrew passes --disable-sandbox here)
 SWIFT_BUILD_FLAGS ?=
 BUILD_DIR  = build

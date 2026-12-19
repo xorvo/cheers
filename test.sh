@@ -30,12 +30,33 @@ echo "====================="
 check "--version exits 0"            0  "$CHEERS" --version
 check "--help exits 0"               0  "$CHEERS" --help
 check "sounds exits 0"               0  "$CHEERS" sounds
+check "preview requires a name"     64 "$CHEERS" sounds --play
+check "preview rejects missing file" 64 "$CHEERS" sounds --play __missing__ Bloom
+for name in Pebble Bloom Clink Pop Success Failure Knock Drift; do
+    file="./build/cheers.app/Contents/Resources/$name.aiff"
+    check "$name bundled" 0 cmp "Sounds/$name.aiff" "$file"
+    check "$name readable" 0 afinfo "$file"
+    if ! result=$("$CHEERS" send --dry-run --sound "$name" "Test" 2>&1) || [[ "$result" == *warning:* ]]; then
+        echo "❌ could not prepare $name"
+        FAILURES=$((FAILURES + 1))
+    fi
+done
 check "missing message fails"        64 "$CHEERS"
 check "unknown option fails"         64 "$CHEERS" --nope "hi"
 check "invalid --open URL fails"     64 "$CHEERS" "hi" -o "not a url"
 check "invalid --timeout fails"      64 "$CHEERS" "hi" --timeout -5
 check "missing --image fails"        64 "$CHEERS" "hi" --image /nonexistent.png
 check "run without command fails"    64 "$CHEERS" run
+
+check "thread and Finder target" 0 "$CHEERS" send --dry-run --thread test --reveal README.md "Review"
+check "reject mixed click targets" 64 "$CHEERS" send --dry-run --reveal README.md --open https://example.com "Review"
+check "reject mixed attachments" 64 "$CHEERS" send --dry-run --preview README.md --image README.md "Review"
+check "missing reveal target" 64 "$CHEERS" send --dry-run --reveal /nonexistent.txt "Review"
+check "optional preview" 0 "$CHEERS" send --dry-run --preview /nonexistent.png "Preview"
+if ! "$CHEERS" send --dry-run --thread sample --id output-1 --reveal README.md "A file" | grep -q '"thread":"sample"'; then
+    echo "❌ missing dry-run grouping"
+    FAILURES=$((FAILURES + 1))
+fi
 
 if [ "${SEND:-0}" = "1" ]; then
     echo ""

@@ -5,7 +5,7 @@ default:
     @just --list
 
 # Build the app bundle (optionally: just build 2.1.0)
-build version="2.0.0":
+build version="2.1.0":
     make build VERSION={{version}}
 
 # Clean build artifacts
