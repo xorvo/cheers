@@ -18,6 +18,7 @@ let package = Package(
                 .product(name: "ArgumentParser", package: "swift-argument-parser")
             ],
             path: "Sources/cheers"
-        )
+        ),
+        .testTarget(name: "cheersTests", dependencies: ["cheers"])
     ]
 )

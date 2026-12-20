@@ -32,9 +32,7 @@ private final class LaunchDelegate: NSObject, NSApplicationDelegate, UNUserNotif
     func userNotificationCenter(_ center: UNUserNotificationCenter,
                                 didReceive response: UNNotificationResponse,
                                 withCompletionHandler completionHandler: @escaping () -> Void) {
-        if response.actionIdentifier == UNNotificationDefaultActionIdentifier {
-            Notifier.runPayload(response.notification.request.content.userInfo)
-        }
+        _ = Notifier.handle(response: response)
         completionHandler()
         DispatchQueue.main.async { exit(0) }
     }

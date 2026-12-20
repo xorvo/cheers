@@ -5,7 +5,7 @@ default:
     @just --list
 
 # Build the app bundle (optionally: just build 2.1.0)
-build version="2.1.0":
+build version="3.0.0-preview.1":
     make build VERSION={{version}}
 
 # Clean build artifacts
@@ -18,7 +18,7 @@ install:
 
 # Run smoke tests (arg parsing + errors only)
 test:
-    make build && ./test.sh
+    make test
 
 # Run smoke tests including live notifications
 test-live:

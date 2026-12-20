@@ -69,7 +69,8 @@ struct Run: ParsableCommand {
             title: title ?? command.joined(separator: " "),
             message: succeeded ? "✅ Succeeded in \(elapsed)" : "❌ Failed (exit \(status)) in \(elapsed)",
             sound: SoundLibrary.resolve(succeeded ? soundSuccess : soundFailure, warnUnknown: false),
-            openURL: open
+            openURL: open, source: "Run", attention: !succeeded,
+            historyTitle: title ?? (command[0] as NSString).lastPathComponent
         )
         try notifier.send(request)
         notifier.linger(seconds: 0.5)

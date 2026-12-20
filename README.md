@@ -11,6 +11,10 @@ brew tap xorvo/tap
 brew install cheers
 ```
 
+## Cheers 3 preview
+
+[Explore Inbox, attention indicators, shortcuts and click actions](docs/inbox.md). Build this branch with `make build` and run `build/cheers.app/Contents/MacOS/cheers inbox --demo`. The Homebrew commands above install the latest published release.
+
 ## What it does
 
 ```bash

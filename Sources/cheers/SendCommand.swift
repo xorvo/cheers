@@ -90,7 +90,23 @@ struct Send: ParsableCommand {
     @Option(name: .long, help: "Give up waiting after this many seconds (exit 3). Implies --wait.")
     var timeout: Double?
 
+    @Option(help: "Application or project name for grouping and preferences.") var source: String?
+    @Flag(help: "Flag this item as needing attention until read.") var attention = false
+    @Flag(help: "Save without sending a system banner.") var inboxOnly = false
+    @Flag(help: "Skip the local inbox for sensitive notifications.") var noHistory = false
+    @Flag(help: "Keep separate inbox entries when replacing a banner.") var keepHistory = false
+    @Option(help: "Progress percentage from 0 through 100.") var progress: Int?
+    @Option(help: "Program and arguments as a JSON array. Runs directly on banner or Inbox click.") var onClick: String?
+
     func validate() throws {
+        if let onClick {
+            _ = try Click.parse(onClick)
+            if execute != nil || reveal != nil || open != nil { throw ValidationError("Choose one click destination.") }
+        }
+        if let progress, !(0...100).contains(progress) { throw ValidationError("Progress must be 0–100.") }
+        if inboxOnly && (noHistory || wait || actions != nil || reply || timeout != nil || execute != nil) {
+            throw ValidationError("--inbox-only requires history and cannot wait for responses or use --execute.")
+        }
         if resolvedMessage == nil {
             throw ValidationError(
                 "a message is required. Pass it as a positional argument (cheers \"hello\") or with -m/--message.")
@@ -146,7 +162,10 @@ struct Send: ParsableCommand {
             actions: actionLabels,
             reply: reply,
             replyPlaceholder: replyPlaceholder,
-            reportDismissal: shouldWait
+            reportDismissal: shouldWait,
+            source: source ?? (thread?.hasPrefix("aw-") == true ? "aw" : "Cheers"),
+            attention: attention, noHistory: noHistory, keepHistory: keepHistory,
+            progress: progress, onClick: try onClick.map(Click.parse)
         )
 
         if dryRun {
@@ -160,13 +179,29 @@ struct Send: ParsableCommand {
             payload["actions"] = actionLabels
             payload["reply"] = reply
             payload["wait"] = shouldWait
+            payload["onClick"] = request.onClick
+            payload["source"] = request.source
+            payload["progress"] = progress
+            payload["attention"] = attention
+            payload["inboxOnly"] = inboxOnly
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
             print(String(decoding: data, as: UTF8.self))
             return
         }
 
-        let notifier = try Notifier.authorized()
-        try notifier.send(request)
+        if inboxOnly {
+            try InboxStore().insert(request.entry, keepHistory: keepHistory)
+            return
+        }
+        let notifier: Notifier
+        do {
+            notifier = try Notifier.authorized()
+            try notifier.send(request)
+        } catch {
+            // Keep the request reachable from the menu even with banners disabled.
+            if !noHistory { try? InboxStore().insert(request.entry, keepHistory: keepHistory) }
+            throw error
+        }
 
         if shouldWait {
             let outcome = notifier.waitForResponse(timeout: timeout)

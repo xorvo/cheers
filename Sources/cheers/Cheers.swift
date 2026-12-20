@@ -22,7 +22,7 @@ struct Cheers: ParsableCommand {
               3  timed out waiting for a response
             """,
         version: cheersVersion(),
-        subcommands: [Send.self, Run.self, Sounds.self],
+        subcommands: [Send.self, Run.self, Sounds.self, Inbox.self, History.self, Read.self, Clear.self, Settings.self],
         defaultSubcommand: Send.self
     )
 }

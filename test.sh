@@ -27,6 +27,14 @@ check() {
 echo "🧪 cheers smoke tests"
 echo "====================="
 
+HELPER="./build/cheers.app/Contents/Helpers/Cheers Inbox.app/Contents"
+check "menu bar helper" 0 test -x "$HELPER/MacOS/cheers"
+check "menu bar icon" 0 test -r "$HELPER/Resources/$(plutil -extract CFBundleIconFile raw -o - "$HELPER/Info.plist").icns"
+check "invalid program" 64 "$CHEERS" send --on-click '["relative"]' test
+check "exclusive callbacks" 64 "$CHEERS" send --on-click '["/usr/bin/true"]' --open https://example.org test
+check "inbox only cannot wait" 64 "$CHEERS" send --inbox-only --wait test
+check "inbox only needs history" 64 "$CHEERS" send --inbox-only --no-history test
+check "invalid progress" 64 "$CHEERS" send --progress 120 test
 check "--version exits 0"            0  "$CHEERS" --version
 check "--help exits 0"               0  "$CHEERS" --help
 check "sounds exits 0"               0  "$CHEERS" sounds

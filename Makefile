@@ -1,8 +1,9 @@
 APPNAME    = cheers
-VERSION   ?= 2.1.0
+VERSION   ?= 3.0.0-preview.1
 # Extra flags for `swift build` (Homebrew passes --disable-sandbox here)
 SWIFT_BUILD_FLAGS ?=
 BUILD_DIR  = build
+HELPER     = $(CONTENTS)/Helpers/Cheers Inbox.app/Contents
 APP        = $(BUILD_DIR)/$(APPNAME).app
 CONTENTS   = $(APP)/Contents
 
@@ -20,6 +21,13 @@ build:
 	@sed 's/__VERSION__/$(VERSION)/g' Support/Info.plist.in > $(CONTENTS)/Info.plist
 	@if [ -f Cheers.icns ]; then cp Cheers.icns $(CONTENTS)/Resources/; fi
 	@cp Sounds/*.aiff $(CONTENTS)/Resources/
+	@mkdir -p "$(HELPER)/MacOS" "$(HELPER)/Resources"
+	@cp $(CONTENTS)/MacOS/cheers "$(HELPER)/MacOS/cheers"
+	@cp -R $(CONTENTS)/Resources/ "$(HELPER)/Resources/"
+	@cp $(CONTENTS)/Info.plist "$(HELPER)/Info.plist"
+	@plutil -replace CFBundleDisplayName -string "Cheers Inbox" "$(HELPER)/Info.plist"
+	@plutil -replace CFBundleIdentifier -string com.xorvo.cheers.inbox "$(HELPER)/Info.plist"
+	@codesign -s - --force "$(HELPER)/.."
 	@codesign -s - --force $(APP)
 	@echo "✅ Build complete: $(APP)"
 
@@ -38,4 +46,5 @@ clean:
 	rm -rf $(BUILD_DIR) .build
 
 test: build
+	swift test
 	./test.sh

@@ -1,5 +1,7 @@
 # Icon Update Guide
 
+Run `swift scripts/icons.swift` from the repository root to draw all sizes of the Clink icon and regenerate [the three icon studies](icon-studies.png). Then run `iconutil -c icns Cheers.iconset -o Cheers.icns` and `make test`.
+
 This guide explains how to update the application icon for Cheers.
 
 ## Icon Requirements

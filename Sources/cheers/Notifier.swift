@@ -21,6 +21,18 @@ struct NotificationRequest {
     /// When waiting for a response, we need dismissal events too — those are
     /// only delivered for categories that opt in via .customDismissAction.
     var reportDismissal: Bool = false
+    var source = "Cheers"
+    var attention = false
+    var noHistory = false
+    var keepHistory = false
+    var progress: Int?
+    var onClick: [String]?
+    var historyTitle: String?
+    var entry: Entry {
+        Entry(source: source, title: historyTitle ?? title, message: message, subtitle: subtitle,
+              thread: thread, replacement: identifier, attention: attention, progress: progress,
+              url: openURL, reveal: revealPath, preview: previewPath ?? imagePath, onClick: onClick)
+    }
 }
 
 enum NotifierError: Error, CustomStringConvertible {
@@ -51,6 +63,8 @@ enum NotifierError: Error, CustomStringConvertible {
 /// macOS stores userInfo with the delivered notification and hands it back to
 /// whichever cheers process handles the click — even long after the sender exits.
 enum PayloadKey {
+    static let entry = "cheers.entry"
+    static let argv = "cheers.argv"
     static let open = "cheers.open"
     static let reveal = "cheers.reveal"
     static let execute = "cheers.execute"
@@ -88,13 +102,22 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         content.title = request.title
         content.body = request.message
         if let subtitle = request.subtitle { content.subtitle = subtitle }
+        let item = request.entry
+        let store = try? InboxStore()
+        let prefs = (try? store?.preferences()) ?? Preferences()
         content.sound = request.sound
+        if let name = prefs.sounds[item.source] {
+            content.sound = SoundLibrary.resolve(name, warnUnknown: false)
+        }
+        if prefs.silent(item.source) { content.sound = nil }
         if let thread = request.thread { content.threadIdentifier = thread }
 
         var userInfo: [String: Any] = [:]
         if let url = request.openURL { userInfo[PayloadKey.open] = url }
         if let command = request.execute { userInfo[PayloadKey.execute] = command }
         if let path = request.revealPath { userInfo[PayloadKey.reveal] = path }
+        if prefs.record && !request.noHistory { userInfo[PayloadKey.entry] = item.id }
+        if let argv = item.onClick { userInfo[PayloadKey.argv] = argv }
         content.userInfo = userInfo
 
         // Keep the staged copy alive until Notification Center has accepted it.
@@ -125,6 +148,12 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
         semaphore.wait()
         if let sendError { throw NotifierError.sendFailed(sendError.localizedDescription) }
+        if prefs.record && !request.noHistory {
+            do {
+                guard let store else { throw InboxError("Cannot open Inbox.") }
+                try store.insert(item, keepHistory: request.keepHistory)
+            } catch { fputs("Cheers could not save this notification. \(error)\n", stderr) }
+        }
     }
 
     /// Runs the main run loop until a response arrives or the timeout elapses.
@@ -230,6 +259,10 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     static func handle(response: UNNotificationResponse) -> Outcome {
         let userInfo = response.notification.request.content.userInfo
 
+        if response.actionIdentifier != UNNotificationDismissActionIdentifier,
+           let id = userInfo[PayloadKey.entry] as? String {
+            try? InboxStore().update(id) { $0.read = true }
+        }
         switch response.actionIdentifier {
         case UNNotificationDismissActionIdentifier:
             return .dismissed
@@ -246,6 +279,16 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Opens the stored URL and/or runs the stored command from a notification click.
     static func runPayload(_ userInfo: [AnyHashable: Any]) {
+        if let args = userInfo[PayloadKey.argv] as? [String] {
+            do { try Click.run(args) }
+            catch {
+                if let id = userInfo[PayloadKey.entry] as? String {
+                    try? InboxStore().update(id) { $0.read = false; $0.attention = true }
+                }
+                fputs("Cheers action failed. \(error)\n", stderr)
+            }
+            return
+        }
         if let path = userInfo[PayloadKey.reveal] as? String {
             NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             return
