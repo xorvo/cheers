@@ -3,13 +3,13 @@
 Releases are fully automated: push a tag, GitHub Actions does the rest.
 
 ```bash
-just release 2.1.0
+just release 3.0.0
 ```
 
 This:
 1. Verifies the working tree is clean
 2. Builds and smoke-tests locally
-3. Tags `v2.1.0` and pushes the tag
+3. Tags `v3.0.0` and pushes the tag
 
 The `Release` workflow (`.github/workflows/release.yml`) then:
 1. Builds `cheers.app` with the tagged version stamped into Info.plist

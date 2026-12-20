@@ -4,8 +4,8 @@
 default:
     @just --list
 
-# Build the app bundle (optionally: just build 2.1.0)
-build version="3.0.0-preview.1":
+# Build the app bundle (optionally: just build 3.0.0)
+build version="3.0.0":
     make build VERSION={{version}}
 
 # Clean build artifacts

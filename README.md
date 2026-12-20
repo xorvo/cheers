@@ -11,9 +11,17 @@ brew tap xorvo/tap
 brew install cheers
 ```
 
-## Cheers 3 preview
+## Cheers Inbox
 
-[Explore Inbox, attention indicators, shortcuts and click actions](docs/inbox.md). Build this branch with `make build` and run `build/cheers.app/Contents/MacOS/cheers inbox --demo`. The Homebrew commands above install the latest published release.
+Run `cheers inbox` to open the optional menu bar app, or try `cheers inbox --demo` with sample data. A dot indicates unread items. An exclamation mark means a sender has requested your attention.
+
+```sh
+cheers send --source Build --attention --sound Knock "Review the build logs"
+cheers history --attention --json
+cheers settings
+```
+
+Cheers 3 saves local history by default, even when the menu bar app is closed. Unsaved items expire after 30 days or 2,000 entries. Use `--no-history` for sensitive messages or disable recording in Settings. [See Inbox shortcuts, click actions and privacy controls](docs/inbox.md).
 
 ## What it does
 
@@ -63,6 +71,13 @@ cheers -t "Screenshot diff" -m "2 pixels changed" --image diff.png
 | `-i, --image` | Attach an image |
 | `--thread` | Group related notifications in Notification Center |
 | `--reveal` | Select a file or folder in Finder on click. Cannot combine with `--open` or `--execute` |
+| `--source` | Group by sender and choose a sound in Settings |
+| `--attention` | Flag a request until it is read |
+| `--on-click` | Run a trusted executable with separate arguments from a JSON array on banner or Inbox click |
+| `--inbox-only` | Record the item without a macOS banner |
+| `--no-history` | Skip the local Inbox record |
+| `--keep-history` | Keep each result when replacing a banner by ID |
+| `--progress` | Show progress from 0 to 100 in the Inbox |
 | `--preview` | Generate a small Quick Look thumbnail when possible, with a text fallback |
 | `--dry-run` | Print the resolved banner as JSON without requesting permission or posting |
 | `--id` | Stable id — resending replaces the notification in place |

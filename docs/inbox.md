@@ -6,7 +6,7 @@ The optional menu bar app remembers notifications from Cheers on this Mac. It ca
 
 ## Try it
 
-From a preview installation, run `cheers inbox --demo`. In a source checkout run `make build` and use `build/cheers.app/Contents/MacOS/cheers` in place of `cheers`. The demo uses temporary examples. Opening a sample marks it read without running any action.
+Run `cheers inbox --demo`. In a source checkout run `make build` and use `build/cheers.app/Contents/MacOS/cheers` in place of `cheers`. The demo uses temporary examples. Opening a sample marks it read without running any action.
 
 | Menu bar | Meaning |
 | --- | --- |
