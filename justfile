@@ -64,3 +64,7 @@ play-sounds:
 # Generate the icns file from the icon set.
 generate-icon:
     iconutil -c icns Cheers.iconset
+
+# Review the prototype locally using the private URL printed on startup.
+review round="01":
+    cd design/prototype && ROUND=rounds/{{quote(round)}} cargo run --locked

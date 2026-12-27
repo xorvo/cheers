@@ -1,0 +1,12 @@
+{
+  "id": "01",
+  "title": "Open a notification",
+  "prompt": "Which tap would you want to hear every day?",
+  "sounds": [
+    {"id":"A","name":"Snap"},
+    {"id":"B","name":"Halo"},
+    {"id":"C","name":"Veil"},
+    {"id":"D","name":"Knock"},
+    {"id":"E","name":"Current"}
+  ]
+}

@@ -1,0 +1,16 @@
+[workspace]
+
+[package]
+name = "cheers-review"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+http-body-util = "0.1"
+hyper = { version = "1", features = ["server","http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt","net","time","sync"] }
+qrcodegen = "1.8"

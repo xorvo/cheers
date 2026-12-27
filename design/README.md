@@ -63,3 +63,5 @@ swift design/generate.swift --check
 ```
 
 The check exits with an error if either output is missing or stale. Update the specimen and component guidance when adding a role. Use a patch version for value tuning, a minor version for additions, and a major version for removals, renames or changes to units or meaning. Document the replacement path for any breaking change. Review long names, large type, empty queues, unread and muted states, keyboard access and reduced motion before adopting a revision.
+
+Try the [sound review prototype](prototype/README.md) to audition candidate sounds in a mock queue and submit a decision for each round.
