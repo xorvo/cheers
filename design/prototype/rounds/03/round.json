@@ -1,0 +1,13 @@
+{
+  "id":"03",
+  "title":"Open a notification",
+  "prompt":"Which feels subtle enough for everyday use?",
+  "previewDrawer":true,
+  "sounds":[
+    {"id":"A","name":"Mist"},
+    {"id":"B","name":"Feather"},
+    {"id":"C","name":"Veil","atPress":true},
+    {"id":"D","name":"Hush"},
+    {"id":"E","name":"Drift"}
+  ]
+}

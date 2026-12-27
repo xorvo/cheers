@@ -290,7 +290,7 @@ async function init(){
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
   $('instruction').textContent=round.previewDrawer && !reduced.matches
-    ? 'Tap a sound to see it with the slide.' + (round.id==='02'?' C is unchanged.':'')
+    ? 'Tap a sound to see it with the slide.' + (['02','03'].includes(round.id)?' C is unchanged.':'')
     : 'Play a sound below, then tap a notification to try it.'
   $('repeat').disabled=false
   if(!authorized)$('status').textContent='Preview only. Use the private review link to give feedback.'

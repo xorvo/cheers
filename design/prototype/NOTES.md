@@ -28,4 +28,10 @@ Does a short rush of air at the start of drawer travel make the sound and motion
 
 Run `swift render.swift` inside rounds/02 to rebuild. The Swift renderer shapes seeded noise with moving bandpass filters, layers it and fades the tails. D also reads the original Veil recording.
 
+Revision requested. Keep C and try a longer, gentler sound.
+
+## Round 03
+
+Can a slower onset and quieter tail make the sound comfortable for repeated use? C keeps its original file and timing. A preserves Veil's pitch, B lowers it slightly, D emphasizes air, and E overlaps two soft echoes. Run `rounds/03/edit.sh` with FFmpeg to rebuild the edits from round 02.
+
 Decision pending.
