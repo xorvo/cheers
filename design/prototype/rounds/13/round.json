@@ -1,0 +1,13 @@
+{
+  "id":"13",
+  "interaction":"reveal",
+  "title":"Reveal filters",
+  "prompt":"Which landing feels right? E is the original Touch.",
+  "sounds":[
+    {"id":"A","name":"Snap"},
+    {"id":"B","name":"Drop"},
+    {"id":"C","name":"Settle"},
+    {"id":"D","name":"Wood"},
+    {"id":"E","name":"Touch"}
+  ]
+}

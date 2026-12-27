@@ -168,6 +168,20 @@ Which sound fits the moment the choices appear? Run `rounds/12/render.sh` to reg
 | D | Halo | A soft, higher C5 with a gentle release |
 | E | Touch | The key mechanism with a trace of muted F3 |
 
+Revision requested. E was the favorite. Explore the impression of the key dropping into place.
+
+## Round 13
+
+How much travel and weight should the landing have? Run `rounds/13/render.sh` to rebuild A through D with the Felt instrument and copy E directly from round 12. The four variations use the same key mechanism, muted F3 and energy target as Touch. The chooser still opens in 210 ms.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Snap | Two contacts just 23 ms apart for a short, crisp drop |
+| B | Drop | A light release with the weight landing 81 ms later |
+| C | Settle | A landing at 61 ms and a softer rebound at 95 ms |
+| D | Wood | The original 49 ms spacing with more low resonance on landing |
+| E | Touch | Round 12 E, unchanged |
+
 Decision pending.
 
 ## Subsequent reviews
