@@ -1,0 +1,13 @@
+{
+  "id":"05",
+  "title":"Open a notification",
+  "prompt":"Which action feels best with the drawer?",
+  "previewDrawer":true,
+  "sounds":[
+    {"id":"A","name":"Magnet"},
+    {"id":"B","name":"Shutter","atPress":true},
+    {"id":"C","name":"Rail"},
+    {"id":"D","name":"Latch","atPress":true},
+    {"id":"E","name":"Reed"}
+  ]
+}

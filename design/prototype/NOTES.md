@@ -48,4 +48,18 @@ Which material or gesture feels right for the drawer? Each candidate uses a sepa
 | D | Latch | A mechanical release at touch, followed by a cushioned stop |
 | E | Orbit | A slowly expanding electronic tone |
 
+Revision requested. D was closest, so retain Latch while exploring other physical actions.
+
+## Round 05
+
+Does the drawer feel best when the cue emphasizes the initial release, movement or landing? Run `swift render.swift` inside rounds/05. D is copied from round 04 with its press timing intact. The four new cues use independent synthesis with similar overall levels.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Magnet | Air draws in before a padded catch late in the slide |
+| B | Shutter | A cluster of short mechanical contacts starts at press |
+| C | Rail | A textured slide with progressively wider gaps between contacts |
+| D | Latch | Round 04 reference with release and cushioned stop |
+| E | Reed | A spring flexes, vibrates and settles |
+
 Decision pending.
