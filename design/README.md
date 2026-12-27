@@ -36,15 +36,18 @@ Swift clients can include [CheersDesign.swift](../Shared/CheersDesign.swift) dir
 
 ## Motion and feedback
 
-Give one cue when the user's action takes effect. Keep passive sync, scrolling, opening an incoming alert and unchanged selections quiet. Gesture sounds start off and have their own setting. Incoming notification sound rules are independent.
+Give one cue when the user's action takes effect. Keep passive sync, scrolling, opening an incoming alert and unchanged selections quiet. [Preview the six short gesture sounds](index.html#sound). They start at 80% on iPhone, respect Silent Mode and have a dedicated volume control. Keep an explicit choice to disable sounds across upgrades. Incoming notification sound rules are independent.
 
 | Event | Motion | Native haptic | Optional sound |
 | --- | --- | --- | --- |
-| Change or clear a filter | Replace the heading and move matching rows into place | Selection tick | Pebble |
-| Open details | Move forward, then reverse on return | Soft tap | Pop |
-| Commit dismissal | Move out and close the gap | Light impact | Clink |
-| Restore | Return the row to its place | Soft tap | Pebble |
-| Change read or mute state | Update the label and marker | Selection tick | Knock |
+| Reveal filters | Slide choices into view | None | Unfold |
+| Change or clear a filter | Replace the heading and move matching rows into place | Selection tick | Tick |
+| Open details | Move forward, then reverse on return | Soft tap | Lift |
+| Commit dismissal | Move out and close the gap | Light impact | Sweep |
+| Restore | Return the row to its place | Soft tap | Return |
+| Change read, save or mute state | Update the label and marker | Selection tick | Touch |
+
+The [WAV files](sounds/) are shared by the iPhone app and this guide. A short attack gives an immediate response. A falling pair marks dismissal and the same pitches in reverse signal undo. Use one cue per action and leave the tail short enough for rapid gestures. See [sound rendering](../docs/sounds.md#gesture-sounds) for the source.
 
 Keep the interface usable with haptics and sound disabled. Follow the platform’s reduced motion preference. Preserve immediate state changes and use a restrained fade in place of travel. On touch screens keep actions at least 44 logical units across. On desktop expose equivalent commands through visible menus and keyboard navigation. Keep focus visible and ensure every swipe has an accessible alternative.
 

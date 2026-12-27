@@ -44,6 +44,12 @@ if needed. To add comparison buttons, pass `--compare /path/to/old/Sounds`
 with the previous mono AIFF files. The page attenuates louder originals for
 comparison. The source files stay unchanged.
 
+## Gesture sounds
+
+The [Sound tab](../design/index.html#sound) plays the six original interaction cues from [design/sounds](../design/sounds/). The design system and iPhone app share these 44.1 kHz mono PCM WAV files. They last 98–240 ms. Incoming notifications keep their own sound catalog and preferences.
+
+Run `swift scripts/make_sounds.swift --gestures` to render only the interaction cues. Pass an output directory after `--gestures` to try a new mix. `just sounds` regenerates both catalogs.
+
 ## Sound resolution
 
 `--sound NAME` is matched case-insensitively across, in order:

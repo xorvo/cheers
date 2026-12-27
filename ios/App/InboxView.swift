@@ -29,6 +29,7 @@ struct InboxView: View {
     NavigationStack(path: $inbox.path) {
       VStack(spacing: 0) {
         QueueHeader(filter: filter, count: visible.count, choosing: choosing) {
+          if !choosing { feedback.playSound(.reveal) }
           withAnimation(animation) {
             choosing.toggle()
             endSearch()

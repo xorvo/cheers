@@ -28,43 +28,61 @@ enum Metro {
 // routing never trigger it. Keep interaction sounds independent of APNs rules.
 @MainActor
 final class GestureFeedback: ObservableObject {
-  enum Event {
-    case filter, open, dismiss, restore, action
-    var sound: PushSound {
-      switch self {
-      case .filter, .restore: .pebble
-      case .open: .pop
-      case .dismiss: .clink
-      case .action: .knock
-      }
-    }
+  enum Event: String, CaseIterable {
+    case reveal = "Unfold"
+    case filter = "Tick"
+    case open = "Lift"
+    case dismiss = "Sweep"
+    case restore = "Return"
+    case action = "Touch"
+
+    var file: URL? { Bundle.main.url(forResource: rawValue, withExtension: "wav") }
   }
 
   static let hapticsKey = "gestureHaptics"
   static let soundsKey = "gestureSounds"
+  static let volumeKey = "gestureVolume"
+  static let defaultVolume = 0.80
+
   private let selection = UISelectionFeedbackGenerator()
   private let soft = UIImpactFeedbackGenerator(style: .soft)
   private let light = UIImpactFeedbackGenerator(style: .light)
-  private var players: [PushSound: AVAudioPlayer] = [:]
+  private var players: [Event: AVAudioPlayer] = [:]
+
+  static func soundLevel(in defaults: UserDefaults) -> Float {
+    // A missing preference uses the new mix. Always honor an explicit opt-out.
+    guard defaults.object(forKey: soundsKey) as? Bool ?? true else { return 0 }
+    let level = defaults.object(forKey: volumeKey) as? Double ?? defaultVolume
+    return Float(min(1, max(0, level)))
+  }
 
   func play(_ event: Event) {
-    let defaults = UserDefaults.standard
-    if defaults.object(forKey: Self.hapticsKey) as? Bool ?? true {
+    if UserDefaults.standard.object(forKey: Self.hapticsKey) as? Bool ?? true {
       switch event {
+      case .reveal: break
       case .filter, .action: selection.selectionChanged()
       case .open: soft.impactOccurred(intensity: 0.35)
       case .dismiss: light.impactOccurred(intensity: 0.6)
       case .restore: soft.impactOccurred(intensity: 0.45)
       }
     }
-    guard defaults.bool(forKey: Self.soundsKey), let file = event.sound.file else { return }
-    if players[event.sound] == nil {
-      // Respect the Ring/Silent switch and mix with other audio.
-      try? AVAudioSession.sharedInstance().setCategory(.ambient)
-      players[event.sound] = try? AVAudioPlayer(contentsOf: file)
+    playSound(event)
+  }
+
+  func previewHaptic() { selection.selectionChanged() }
+
+  func playSound(_ event: Event) {
+    let level = Self.soundLevel(in: .standard)
+    guard level > 0, let file = event.file else { return }
+    if players[event] == nil {
+      // Keep other audio playing and follow the iPhone's Silent Mode.
+      do {
+        try AVAudioSession.sharedInstance().setCategory(.ambient)
+        players[event] = try AVAudioPlayer(contentsOf: file)
+      } catch { return }
     }
-    guard let player = players[event.sound] else { return }
-    player.volume = event == .open ? 0.10 : 0.23
+    guard let player = players[event] else { return }
+    player.volume = level
     player.currentTime = 0
     player.play()
   }
@@ -72,19 +90,41 @@ final class GestureFeedback: ObservableObject {
 
 struct GestureSettings: View {
   @AppStorage(GestureFeedback.hapticsKey) private var haptics = true
-  @AppStorage(GestureFeedback.soundsKey) private var sounds = false
+  @AppStorage(GestureFeedback.soundsKey) private var sounds = true
+  @AppStorage(GestureFeedback.volumeKey) private var volume = GestureFeedback.defaultVolume
   @EnvironmentObject private var feedback: GestureFeedback
 
   var body: some View {
     Section {
       Toggle("Haptics", isOn: $haptics)
-        .onChange(of: haptics) { _, enabled in if enabled { feedback.play(.filter) } }
+        .onChange(of: haptics) { _, enabled in if enabled { feedback.previewHaptic() } }
       Toggle("Gesture sounds", isOn: $sounds)
-        .onChange(of: sounds) { _, enabled in if enabled { feedback.play(.dismiss) } }
+        .onChange(of: sounds) { _, enabled in if enabled { feedback.playSound(.open) } }
+      if sounds {
+        VStack(alignment: .leading, spacing: 4) {
+          LabeledContent("Gesture volume", value: volume.formatted(.percent))
+          HStack(spacing: 12) {
+            Image(systemName: "speaker.wave.1").foregroundStyle(.secondary)
+              .accessibilityHidden(true)
+            Slider(value: $volume, in: 0.05...1, step: 0.05) { editing in
+              if !editing { feedback.playSound(.dismiss) }
+            }
+            .accessibilityLabel("Gesture volume")
+            .accessibilityValue(volume.formatted(.percent))
+            Button("Preview gesture sound", systemImage: "play.circle") {
+              feedback.playSound(.dismiss)
+            }
+            .font(.title2).labelStyle(.iconOnly).buttonStyle(.borderless)
+            .frame(minWidth: Metro.Size.hitTarget, minHeight: Metro.Size.hitTarget)
+          }
+        }.padding(.vertical, 4)
+      }
     } header: {
       Text("Interactions")
     } footer: {
-      Text("Feedback while using Cheers on this iPhone. Notification sounds are set separately.")
+      Text(
+        "Gesture sounds follow Silent Mode and your iPhone’s media volume. Notification sounds are set separately."
+      )
     }
   }
 }

@@ -44,7 +44,7 @@ Send a web address from a paired computer with `cheers send --link https://examp
 - Swipe left to mark read or unread across devices, or mute the source on this phone.
 - Tap a row to read it everywhere. The detail screen also lets you save or unsave it. **Delete everywhere** asks for confirmation before removing the shared item.
 
-Under **… → Settings → Interactions**, haptics start on and gesture sounds start off. Filter changes, opening details and dismissals have distinct cues. Scrolling, automatic sync and opening a push alert do not trigger app gesture feedback. See the [design system](../design/README.md) for interaction details.
+Under **… → Settings → Interactions**, haptics and gesture sounds start on. An existing choice to turn sounds off is preserved. **Gesture volume** starts at 80%. Adjust it and tap the play button to hear the dismissal sound. The cues follow Silent Mode and media volume. They leave incoming alerts and their per-source rules alone. Scrolling, automatic sync and opening a push alert do not play gesture sounds. [Preview the six sounds](../design/index.html#sound) in a browser.
 
 Edits work offline and retry on the next foreground sync. Credentials live in this device's Keychain. The cached inbox and pending changes are stored in a protected file excluded from backup. Under **Connection**, check the last sync and pending count before disconnecting. Disconnect removes local data including pending edits. To retire this iPhone, revoke its token on the server too. Revocation alone leaves downloaded data on the phone.
 

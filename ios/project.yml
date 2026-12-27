@@ -19,6 +19,8 @@ targets:
       - ../Shared/CheersDesign.swift
       - path: ../Sounds
         buildPhase: resources
+      - path: ../design/sounds
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.xorvo.cheers.inbox.ios

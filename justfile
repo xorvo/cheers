@@ -55,6 +55,7 @@ sha version=stable:
 # Regenerate the bundled notification sounds.
 sounds:
     swift scripts/make_sounds.swift
+    swift scripts/make_sounds.swift --gestures
 
 # Audition all bundled sounds.
 play-sounds:
