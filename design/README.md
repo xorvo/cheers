@@ -22,6 +22,10 @@ Swift clients can include [CheersDesign.swift](../Shared/CheersDesign.swift) dir
 | `size.rowPadding` | `CheersDesign.Size.rowPadding` | `var(--size-rowPadding)` |
 | `motion.rows` | `CheersDesign.Motion.rows` | `var(--motion-rows)` |
 
+## Logo and icons
+
+Use **Cue** for the app identity and **Soft** outlines for interface icons. The [icon guide](icons/README.md) maps actions to the approved SVGs and explains how to draw a matching icon. Open the [visual reference](icons/index.html) for the full set and the three desktop states. See [platform integration](../docs/icon-update.md) for existing assets and packaging.
+
 ## Queue anatomy
 
 **Heading.** Set CHEERS in spaced capitals above a light, tightly tracked heading. Use **All** for the active queue. Keep the same size and baseline when it changes to a device or source name. The reference heading is 54 in a 58-unit line, with a raised lime count and a down chevron. Leave four units between the heading and the list, then use normal row padding. Reserve room for the count and the clear action on narrow screens. Expose the full name to assistive technology even when the visual label truncates.

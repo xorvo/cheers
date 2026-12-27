@@ -1,16 +1,18 @@
-# Icon Update Guide
+# Integrating the Cheers icons
 
-Run `swift scripts/icons.swift` from the repository root to draw all sizes of the Clink icon and regenerate [the three icon studies](icon-studies.png). Then run `iconutil -c icns Cheers.iconset -o Cheers.icns` and `make test`.
+Use [Cue and Soft](../design/icons/README.md) for new work. The [approved SVGs](../design/icons/approved/) are design masters. The [visual reference](../design/icons/index.html) shows how to check an export.
 
-This guide explains how to update the application icon for Cheers.
+**Migration status** · Sign-off covers the artwork. The checked-in app assets still use Clink. The [legacy renderer](../scripts/icons.swift) redraws the glasses and overwrites the Mac PNGs and [old study sheet](icon-studies.png). Running it would restore Clink. Update or retire that renderer when migrating the Mac artwork.
 
-## Icon Requirements
+## Platform checklist
 
-macOS requires specific icon sizes for application bundles. The icon should be provided as a set of PNG files in an `.iconset` folder, which is then compiled into an `.icns` file.
+- **iOS** · Render [Cue dark](../design/icons/approved/cue-dark.svg) to the 1024 × 1024 app image. Preserve the full square background. Update the [AppIcon catalog](../ios/App/Assets.xcassets/AppIcon.appiconset/Contents.json) and [WelcomeMark imageset](../ios/App/Assets.xcassets/WelcomeMark.imageset/Contents.json) together, including filenames. Check the home screen, notification banner and pairing view. Use the [Soft catalog](../design/icons/README.md#soft) to map queue and detail actions.
+- **macOS** · The app bundle and the [menu helper](../Sources/cheers/MenuLauncher.swift) have separate artwork. Package Cue in the iconset below. For the status item, use the [three Cue templates](../design/icons/README.md#cue) with system tint and preserve the accessible counts. Check light and dark menu bars and the width of the attention state.
+- **Linux and Omarchy** · [The Linux client](../linux/src/main.rs) sends desktop banners through `notify-send`. Use [Cue small](../design/icons/approved/cue-small.svg) for compact monochrome placement. Waybar is a design preview. If a module is added, use the same idle, unread and attention mapping as macOS. Check theme contrast and keep headless operation independent of desktop assets.
 
-### Required Icon Sizes
+## Packaging the Mac icon
 
-Create PNG files with the following names and dimensions in the `Cheers.iconset` folder:
+Render each size into [Cheers.iconset](../Cheers.iconset/) from the approved art. Inspect the 16 and 32 px results alongside the small master.
 
 | Filename | Size | Purpose |
 |----------|------|---------|
@@ -25,77 +27,11 @@ Create PNG files with the following names and dimensions in the `Cheers.iconset`
 | `icon_512x512.png` | 512×512 px | Large icon |
 | `icon_512x512@2x.png` | 1024×1024 px | Retina display large icon |
 
-## Updating the Icon
+Once the PNGs are ready, run these commands from the repository root on macOS.
 
-### Step 1: Prepare the Iconset
-
-1. Create or obtain your icon design at 1024×1024 px resolution
-2. Create a folder named `Cheers.iconset` in the project root
-3. Generate all required sizes and place them in the iconset folder with the correct filenames
-
-### Step 2: Validate the Iconset
-
-Run the validation command to ensure all required files are present:
-
-```bash
-just validate-iconset
+```sh
+iconutil -c icns Cheers.iconset -o Cheers.icns
+make test
 ```
 
-### Step 3: Generate the ICNS File
-
-Once all icon files are in place, generate the `.icns` file:
-
-```bash
-just generate-icon
-```
-
-Or manually with:
-
-```bash
-iconutil -c icns Cheers.iconset
-```
-
-This will create `Cheers.icns` in the project root.
-
-### Step 4: Test the Icon
-
-Build the application and verify the icon appears correctly:
-
-```bash
-just build
-just quick-test
-```
-
-Check that the icon appears in:
-- The dock when the app sends a notification
-- Finder when viewing the app bundle
-- The notification itself (if applicable)
-
-## Design Guidelines
-
-- **Simplicity**: Keep the design clean and recognizable at small sizes
-- **Color**: Use colors that work well on both light and dark backgrounds
-- **Padding**: Include appropriate padding; the icon shouldn't touch the edges
-- **Format**: Use PNG format with transparency for best results
-- **Testing**: Test the icon on both light and dark mode macOS themes
-
-## Troubleshooting
-
-### Icon Not Updating
-
-If the icon doesn't update after building:
-1. Clean the build: `just clean`
-2. Rebuild: `just build`
-3. Clear icon cache: `sudo rm -rf /Library/Caches/com.apple.iconservices.store`
-4. Restart Finder: `killall Finder`
-
-### Validation Errors
-
-If `just validate-iconset` reports missing files:
-- Ensure all files use the exact naming convention shown above
-- Check that @2x files are exactly double the base resolution
-- Verify PNG format and transparency
-
-## Automation
-
-The build process automatically copies the `Cheers.icns` file to the app bundle during compilation. See the `Makefile` for implementation details.
+`just generate-icon` also packages the existing PNGs. The [Makefile](../Makefile) copies the resulting `Cheers.icns` into the app and helper bundles. Inspect Finder, the Dock and notifications using a fresh build. See [building and testing](development.md) for the separate preview profile.
