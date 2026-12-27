@@ -198,6 +198,19 @@ Which sound works both for choosing a filter and returning to All? Run `rounds/1
 | D | Notch | Two key contacts 26 ms apart, without a string |
 | E | Glass | A light F5 over quiet C4 |
 
+Revision requested. B and C were shortlisted without a single favorite.
+
+## Round 15
+
+Does the pitch or the key action matter more? Compare A with B at C4, then C with D at F4. Each pair goes from soft to crisp. Compare A with C or B with D to hear just the pitch change. Run `rounds/15/render.sh` to copy both originals and render the two alternate pitches with the same instrument and energy target. Drop and the filter interaction are unchanged.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Soft C | Velvet's soft strike and longer release at C4 |
+| B | Pin | Round 14 B, unchanged |
+| C | Velvet | Round 14 C, unchanged |
+| D | Crisp F | Pin's short strike and quiet key return at F4 |
+
 Decision pending.
 
 ## Subsequent reviews

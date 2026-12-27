@@ -1,0 +1,12 @@
+{
+  "id":"15",
+  "interaction":"selection",
+  "title":"Change a filter",
+  "prompt":"Which fits best? B and C are unchanged.",
+  "sounds":[
+    {"id":"A","name":"Soft C"},
+    {"id":"B","name":"Pin"},
+    {"id":"C","name":"Velvet"},
+    {"id":"D","name":"Crisp F"}
+  ]
+}
