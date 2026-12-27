@@ -118,13 +118,13 @@ const styles = getComputedStyle(document.documentElement)
 const sounds = document.querySelector('#sounds')
 let playing
 for (const [name, action] of Object.entries({
-  Unfold:'Reveal filters', Tick:'Change or clear a filter', Lift:'Open details',
-  Touch:'Read, save or mute', Sweep:'Dismiss', Return:'Restore or undo'
+  Felt:'Open details', Octave:'Dismiss', Lift:'Restore',
+  Drop:'Reveal filters', 'Soft C':'Change or clear a filter', Pulse:'Read, save or mute'
 })) {
   const button = document.createElement('button')
   button.className = 'cue'
   button.innerHTML = '<span>' + name + '<small>' + action + '</small></span><code></code>'
-  const clip = new Audio('sounds/' + name + '.wav')
+  const clip = new Audio('sounds/' + name.replaceAll(' ', '') + '.wav')
   clip.volume = 0.8
   clip.onloadedmetadata = () => { button.querySelector('code').textContent = Math.round(clip.duration * 1000) + ' ms' }
   clip.onplaying = () => button.classList.add('playing')

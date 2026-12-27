@@ -42,14 +42,14 @@ Give one cue when the user's action takes effect. Keep passive sync, scrolling, 
 
 | Event | Motion | Native haptic | Optional sound |
 | --- | --- | --- | --- |
-| Reveal filters | Slide choices into view | None | Unfold |
-| Change or clear a filter | Replace the heading and move matching rows into place | Selection tick | Tick |
-| Open details | Move forward, then reverse on return | Soft tap | Lift |
-| Commit dismissal | Move out and close the gap | Light impact | Sweep |
-| Restore | Return the row to its place | Soft tap | Return |
-| Change read, save or mute state | Update the label and marker | Selection tick | Touch |
+| Reveal filters | Slide choices into view | Light contact, then a softer landing 81 ms later | Drop |
+| Change or clear a filter | Replace the heading and move matching rows into place | Short, soft tap | Soft C |
+| Open details | Move forward, then reverse on return | Rounded tap at press | Felt |
+| Commit dismissal | Move out and close the gap | Firmer, low tap | Octave |
+| Restore | Return the row to its place | Light tap, then a brighter tap 82 ms later | Lift |
+| Change read, save or mute state | Update the label and marker | Smallest single tap | Pulse |
 
-The [WAV files](sounds/) are shared by the iPhone app and this guide. A short attack gives an immediate response. A falling pair marks dismissal and the same pitches in reverse signal undo. Use one cue per action and leave the tail short enough for rapid gestures. See [sound rendering](../docs/sounds.md#gesture-sounds) for the source.
+The iPhone app and this guide share the [approved WAV files](sounds/). Dismissal sounds one octave below opening. Restore rises from the dismissal note to the opening note. Match haptics to the key strikes and let the piano decay on its own. See [sound rendering](../docs/sounds.md#gesture-sounds) for the source.
 
 Keep the interface usable with haptics and sound disabled. Follow the platform’s reduced motion preference. Preserve immediate state changes and use a restrained fade in place of travel. On touch screens keep actions at least 44 logical units across. On desktop expose equivalent commands through visible menus and keyboard navigation. Keep focus visible and ensure every swipe has an accessible alternative.
 

@@ -2,7 +2,7 @@
 # Four edits of existing Cheers recordings. Keep E bit-identical to the iOS reference.
 set -eu
 cd "$(dirname "$0")"
-s=../../../sounds
+s=../../original
 a=../../../../Sounds
 edit() {
   ffmpeg -v error -y -i "$2" -i "$3" -filter_complex \

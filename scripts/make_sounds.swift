@@ -1,4 +1,4 @@
-// Render alert AIFFs or --gestures WAVs. Pass a directory to audition a new mix.
+// Render alert AIFFs or copy the approved gesture recordings with --gestures.
 import Foundation
 
 let rate = 44_100
@@ -237,50 +237,6 @@ func drift() -> [Int16] {
   return cue.render(0.093)
 }
 
-// Related, short UI sounds. A felt body carries on small speakers, with a
-// brighter contact layered above it. Keep the glass tail for committed actions.
-func unfold() -> [Int16] {
-  let cue = Cue(0.138, 0.026)
-  cue.note(0, 68, .felt, 1, 0.022, 0.002, -0.19, 0.22)
-  cue.note(0.021, 75, .air, 0.53, 0.027, 0.005, -0.12, 0)
-  cue.brush(0, 0.55, 0.025)
-  return cue.render(0.105)
-}
-
-func tick() -> [Int16] {
-  let cue = Cue(0.098, 0.018)
-  cue.note(0, 78, .wood, 0.82, 0.012, 0.0008, 0.12, 0.54)
-  cue.note(0.002, 73, .felt, 1, 0.019, 0.0016, 0.035, 0.02)
-  return cue.render(0.104)
-}
-
-func lift() -> [Int16] {
-  let cue = Cue(0.186, 0.045)
-  cue.note(0, 66, .felt, 0.94, 0.037, 0.002, 0.39, 0.15)
-  cue.note(0.010, 73, .tine, 0.36, 0.040, 0.003, -0.18, 0.06)
-  cue.note(0.026, 78, .air, 0.17, 0.028, 0.006, -0.04, 0)
-  return cue.render(0.126)
-}
-
-func sweep(restoring: Bool) -> [Int16] {
-  let cue = Cue(0.240, 0.058)
-  let first: Double = restoring ? 68 : 75
-  let last: Double = restoring ? 75 : 68
-  cue.note(0, first, .felt, 0.9, 0.033, 0.0016, 0.035, 0.24)
-  cue.note(0.003, first + 12, .glass, 0.13, 0.022, 0.002, 0.01, 0.01)
-  cue.note(0.049, last, .felt, 0.85, 0.043, 0.003, restoring ? -0.19 : 0.19, 0.01)
-  cue.note(0.052, last + 12, .air, 0.24, 0.034, 0.006, 0, 0)
-  cue.brush(0, 0.7, 0.041)
-  return cue.render(0.141)
-}
-
-func touch() -> [Int16] {
-  let cue = Cue(0.112, 0.018)
-  cue.note(0, 63, .wood, 0.94, 0.019, 0.0012, 0.29, 0.39)
-  cue.note(0.004, 75, .felt, 0.31, 0.023, 0.0015, 0.02)
-  return cue.render(0.106)
-}
-
 func aiff(_ samples: [Int16]) -> Data {
   var data = Data()
   func write<T: FixedWidthInteger>(_ value: T) {
@@ -305,30 +261,6 @@ func aiff(_ samples: [Int16]) -> Data {
   return data
 }
 
-// Use PCM WAV for gesture cues so the same recordings play in the browser
-// design guide and in native clients, independent of the alert catalog.
-func wav(_ samples: [Int16]) -> Data {
-  var data = Data()
-  func write<T: FixedWidthInteger>(_ value: T) {
-    withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
-  }
-  let bytes = UInt32(samples.count * 2)
-  data.append(contentsOf: "RIFF".utf8)
-  write(bytes + 36)
-  data.append(contentsOf: "WAVEfmt ".utf8)
-  write(UInt32(16))
-  write(UInt16(1))
-  write(UInt16(1))
-  write(UInt32(rate))
-  write(UInt32(rate * 2))
-  write(UInt16(2))
-  write(UInt16(16))
-  data.append(contentsOf: "data".utf8)
-  write(bytes)
-  samples.map(\.littleEndian).withUnsafeBytes { data.append(contentsOf: $0) }
-  return data
-}
-
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 var arguments = CommandLine.arguments.dropFirst()
 let gestures = arguments.first == "--gestures"
@@ -336,15 +268,26 @@ if gestures { arguments = arguments.dropFirst() }
 let directory = arguments.first.map { URL(fileURLWithPath: $0) }
   ?? root.appendingPathComponent(gestures ? "design/sounds" : "Sounds")
 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-let designs: [(String, () -> [Int16])] = gestures ? [
-  ("Unfold", unfold), ("Tick", tick), ("Lift", lift), ("Touch", touch),
-  ("Sweep", { sweep(restoring: false) }), ("Return", { sweep(restoring: true) }),
-] : [
-  ("Pebble", pebble), ("Bloom", bloom), ("Clink", clink), ("Pop", pop),
-  ("Success", success), ("Failure", failure), ("Knock", knock), ("Drift", drift),
-]
-for (name, render) in designs {
-  let target = directory.appendingPathComponent(name + (gestures ? ".wav" : ".aiff"))
-  try (gestures ? wav : aiff)(render()).write(to: target, options: .atomic)
-  print(target.lastPathComponent)
+if gestures {
+  // Preserve the exact mix that was approved in the sound review.
+  let rounds = root.appendingPathComponent("design/prototype/rounds")
+  for (name, source) in [
+    ("Felt", "08/C"), ("Octave", "10/A"), ("Lift", "11/A"),
+    ("Drop", "13/B"), ("SoftC", "15/A"), ("Pulse", "16/A"),
+  ] {
+    let target = directory.appendingPathComponent(name + ".wav")
+    let recording = try Data(contentsOf: rounds.appendingPathComponent(source + ".wav"))
+    try recording.write(to: target, options: .atomic)
+    print(target.lastPathComponent)
+  }
+} else {
+  let designs: [(String, () -> [Int16])] = [
+    ("Pebble", pebble), ("Bloom", bloom), ("Clink", clink), ("Pop", pop),
+    ("Success", success), ("Failure", failure), ("Knock", knock), ("Drift", drift),
+  ]
+  for (name, render) in designs {
+    let target = directory.appendingPathComponent(name + ".aiff")
+    try aiff(render()).write(to: target, options: .atomic)
+    print(target.lastPathComponent)
+  }
 }

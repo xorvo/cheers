@@ -17,6 +17,7 @@ struct InboxView: View {
   private struct Undo: Identifiable {
     let id = UUID()
     let message: String
+    let feedback: GestureFeedback.Event
     let perform: () -> Void
   }
 
@@ -30,7 +31,7 @@ struct InboxView: View {
     NavigationStack(path: $inbox.path) {
       VStack(spacing: 0) {
         QueueHeader(filter: filter, count: visible.count, pending: inbox.pending, choosing: choosing) {
-          if !choosing { feedback.playSound(.reveal) }
+          if !choosing { feedback.play(.reveal) }
           withAnimation(animation) {
             choosing.toggle()
             endSearch()
@@ -216,7 +217,7 @@ struct InboxView: View {
     withAnimation(animation) {
       guard inbox.setDismissed(dismissing, id: id) else { return }
       feedback.play(dismissing ? .dismiss : .restore)
-      showUndo(dismissing ? "Dismissed" : "Restored") {
+      showUndo(dismissing ? "Dismissed" : "Restored", feedback: dismissing ? .restore : .dismiss) {
         inbox.setDismissed(!dismissing, id: id)
       }
     }
@@ -232,8 +233,10 @@ struct InboxView: View {
     }
   }
 
-  private func showUndo(_ message: String, perform: @escaping () -> Void) {
-    withAnimation(animation) { undo = Undo(message: message, perform: perform) }
+  private func showUndo(
+    _ message: String, feedback: GestureFeedback.Event = .action, perform: @escaping () -> Void
+  ) {
+    withAnimation(animation) { undo = Undo(message: message, feedback: feedback, perform: perform) }
   }
 
   private func undoBar(_ action: Undo) -> some View {
@@ -245,7 +248,7 @@ struct InboxView: View {
           action.perform()
           undo = nil
         }
-        feedback.play(.restore)
+        feedback.play(action.feedback)
       }.fontWeight(.semibold).frame(minHeight: Metro.Size.hitTarget)
         .buttonStyle(MetroPressStyle(inset: 8, compact: true)).foregroundStyle(Metro.accent)
     }

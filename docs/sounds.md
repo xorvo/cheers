@@ -46,9 +46,9 @@ comparison. The source files stay unchanged.
 
 ## Gesture sounds
 
-The [Sound tab](../design/index.html#sound) plays the six original interaction cues from [design/sounds](../design/sounds/). The design system and iPhone app share these 44.1 kHz mono PCM WAV files. They last 98–240 ms. Incoming notifications keep their own sound catalog and preferences.
+The [Sound tab](../design/index.html#sound) plays the six approved interaction cues from [design/sounds](../design/sounds/). The design system and iPhone app share these 44.1 kHz mono PCM WAV files. They last 140–411 ms. Incoming notifications keep their own sound catalog and preferences.
 
-Run `swift scripts/make_sounds.swift --gestures` to render only the interaction cues. Pass an output directory after `--gestures` to try a new mix. `just sounds` regenerates both catalogs.
+Run `swift scripts/make_sounds.swift --gestures` to copy the [approved recordings](../design/prototype/NOTES.md#approved-gesture-sounds) into the shared catalog without remixing them. Pass an output directory after `--gestures` for a scratch copy. `just sounds` also regenerates the notification catalog. The review notes link to the Swift instrument and render instructions for each round.
 
 ## Sound resolution
 
