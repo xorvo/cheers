@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cheers · Design system</title>
+<link rel="stylesheet" href="tokens.css">
+<style>
+* { box-sizing: border-box }
+body { background: #f1f1ed; color: #181a16; margin: 0 auto; max-width: 1210px; padding: 0 clamp(20px,5vw,66px) 45px; font: 16px/1.4 -apple-system,BlinkMacSystemFont,"Helvetica Neue",sans-serif }
+header, .brand, .sample, .meta, figcaption { display: flex; align-items: center }
+header { gap: 24px; padding: 26px 0; border-bottom: 1px solid #c8cbc2 }
+.brand { gap: 9px; margin-right: auto; font-size: 23px; font-weight: 650; letter-spacing: -1px }
+a { color: inherit; font-size: 14px; text-underline-offset: 4px }
+a:hover { text-decoration-thickness: 2px }
+main { display: grid; grid-template-columns: 1fr minmax(330px,390px); gap: clamp(40px,7vw,110px); margin-top: 48px }
+h1 { font: 300 clamp(46px,5vw,72px)/1.05 "Helvetica Neue",sans-serif; letter-spacing: -.05em; margin: 0 0 14px }
+p { max-width: 37ch; font-size: 18px; color: #52554e; margin: 0 0 29px }
+fieldset { display: flex; gap: clamp(14px,2.5vw,30px); padding: 0; margin: 0; border: none; border-bottom: 1px solid #c8cbc2 }
+label { display: grid; align-items: center; position: relative; min-height: 44px; cursor: pointer; color: #565952 }
+label:hover { color: #080908 }
+label:has(:checked) { color: #080908; box-shadow: inset 0 -2px; font-weight: 550 }
+label:has(:focus-visible) { outline: 2px solid currentColor; outline-offset: 2px }
+.sr { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+input { opacity: 0; position: absolute }
+.sample { border-bottom: 1px solid #d9dad4; gap: 14px; min-height: 52px; padding: 8px 0; line-height: 1.15 }
+.sample b { width: 34px; height: 28px; box-shadow: inset 0 0 0 1px #13141015 }
+.sample span { font-size: 14px; color: #55584e }
+code { font: 13px ui-monospace,monospace; margin-left: auto; white-space: nowrap; color: #43463d }
+dt { width: 105px }
+dd { display: contents }
+dd, dt, dl, figure { margin: 0 }
+figcaption { justify-content: space-between; font-size: 14px; margin-bottom: 12px }
+figcaption fieldset { gap: 20px; border: 0 }
+figcaption strong, .eyebrow { font-size: 13px; letter-spacing: .12em; font-weight: 600; text-transform: uppercase }
+.queue { color: var(--color-text); background: var(--color-canvas); padding: 26px var(--size-inset); min-height: 605px; overflow: hidden }
+.eyebrow { font-size: var(--size-caption) }
+.eyebrow span { color: var(--color-accent); font-size: .86em; margin-left: 14px }
+.heading { display: flex; align-items: start; margin: 6px 0 4px; font: 300 var(--size-heading)/var(--size-headingLine) "Helvetica Neue",sans-serif; letter-spacing: -.05em }
+.heading sup { letter-spacing: -.04em; margin: 7px 0 0 7px; font: 400 var(--size-count)/1 "Helvetica Neue",sans-serif; color: var(--color-accent) }
+.heading sup::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 6px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) }
+.row { padding: var(--size-rowPadding) 0; color: var(--color-read); animation: enter var(--motion-rows) ease-out }
+.meta { gap: 6px; position: relative; font-size: var(--size-source); font-weight: 500; letter-spacing: -.01em }
+.meta span, time { font-size: var(--size-device); font-weight: 400; color: var(--color-secondary) }
+time { margin-left: auto; font-size: var(--size-caption) }
+.title { display: flex; align-items: baseline; margin-top: 5px; font: 300 var(--size-title)/1.15 "Helvetica Neue",sans-serif; letter-spacing: -.025em }
+.title small { margin-left: 7px; font-size: .8em; color: var(--color-accent) }
+.title span { color: var(--color-accent); margin-left: auto; font-size: .8em }
+.progress { height: var(--size-progress); margin-top: 12px; background: linear-gradient(to right,var(--color-accent) 68%,var(--color-track) 68%) }
+.unread { color: var(--color-text) }
+.unread .meta { color: var(--color-accent) }
+.unread .meta::before { content: ""; background: currentColor; width: var(--size-marker); height: var(--size-marker); position: absolute; left: -15px }
+@keyframes enter { from { opacity: 0; transform: translateY(9px) } }
+@media (prefers-reduced-motion:reduce) { .row { animation: none } }
+@media (max-width:830px) {
+  main { grid-template-columns: minmax(0,1fr); gap: 22px; margin-top: 32px }
+  figure { width: min(390px,100%); margin: auto }
+  .queue { min-height: 0 }
+  .sample { flex-wrap: wrap; gap: 8px }
+  .sample span { order: 4; width: 100% }
+  header { gap: 12px }
+}
+</style>
+<header>
+  <div class="brand">
+    <svg viewBox="0 0 32 32" width="32" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" aria-hidden="true">
+      <g transform="rotate(18 8 19)"><path d="M3 8h10v6a5 5 0 0 1-10 0zM8 19v9m-4 0h8M3 12h10"/></g>
+      <g transform="rotate(-18 24 19)"><path d="M19 8h10v6a5 5 0 0 1-10 0zM24 19v9m-4 0h8M19 12h10"/></g>
+      <path d="M16 3V1m-4 3-1-2m9 2 1-2"/>
+    </svg>
+    Cheers
+  </div>
+  <a href="tokens.json">Tokens ↗</a>
+  <a href="README.md">Guidelines ↗</a>
+</header>
+<main>
+  <section>
+    <h1>Design system</h1>
+    <p>Type sets the hierarchy. Lime marks unread messages, choices and progress.</p>
+    <fieldset aria-label="Design tokens" id="groups">
+      <label><input type="radio" name="group" value="Color" checked>Color</label>
+      <label><input type="radio" name="group" value="Type">Type</label>
+      <label><input type="radio" name="group" value="Layout">Layout</label>
+      <label><input type="radio" name="group" value="Motion">Motion</label>
+    </fieldset>
+    <dl id="samples"></dl>
+  </section>
+  <figure>
+    <figcaption>
+      <strong>Queue</strong>
+      <fieldset aria-label="Example filter" id="filters">
+        <label><input type="radio" name="filter" value="All" checked>All</label>
+        <label><input type="radio" name="filter" value="Device">Device</label>
+        <label><input type="radio" name="filter" value="Source">Source</label>
+      </fieldset>
+    </figcaption>
+    <div class="queue" aria-live="polite"></div>
+  </figure>
+</main>
+<script>
+const groups = {
+  Color: { accent:'Unread and actions', onAccent:'Text on lime', canvas:'Queue', panel:'Overlay',
+    text:'Primary text', read:'Read messages', secondary:'Device and age', track:'Progress track', dismiss:'Dismiss action', mute:'Mute action' },
+  Type: { heading:'All', title:'Portraits ready', choice:'Mac mini', count:'9', source:'Likeness', device:'Omarchy', caption:'2m' },
+  Layout: { inset:'Content edges', rowPadding:'Above and below each row', headingLine:'Heading height',
+    hitTarget:'Minimum touch target', marker:'Unread square', progress:'Progress height' },
+  Motion: { selection:'Filter change', rows:'Row movement', detail:'Open notification', undo:'Undo availability' }
+}
+const styles = getComputedStyle(document.documentElement)
+function samples(group) {
+  const prefix = group === 'Type' || group === 'Layout' ? 'size' : group.toLowerCase()
+  document.querySelector('#samples').innerHTML = Object.entries(groups[group]).map(([key, role]) => {
+    const value = styles.getPropertyValue('--' + prefix + '-' + key).trim()
+    const visual = group === 'Color' ? '<b style="background:' + value + '"></b>' : ''
+    const type = group === 'Type' ? 'style="font-size:' + value + ';font-weight:350;letter-spacing:-.03em"' : ''
+    return '<div class="sample"><dt>' + key + '</dt><dd>' +
+      visual + '<span ' + type + '>' + role + '</span><code>' + value + '</code></dd></div>'
+  }).join('')
+}
+const rows = [
+  ['Likeness','Omarchy','2m','Portraits ready',true],
+  ['Codex','Mac mini','5m','Approve deploy',true],
+  ['Studio','Omarchy','12m','Model training',true],
+  ['Vault','Home server','24m','Backup complete',false],
+  ['Codex','Omarchy','1h','Tests passed',false]
+]
+function queue(scope) {
+  const title = {All:'All', Device:'Omarchy', Source:'Codex'}[scope]
+  const visible = rows.filter(([source, device]) => scope === 'All' || (scope === 'Source' ? source : device) === title)
+  const type = scope === 'All' ? '' : '<span>/ &nbsp;' + scope + '</span>'
+  document.querySelector('.queue').innerHTML = '<div class="eyebrow">Cheers' + type + '</div>' +
+    '<div class="heading">' + title + '<sup>' + visible.length + '</sup></div>' +
+    visible.map(([source, device, age, message, unread]) => {
+      const name = scope === 'Source' ? device : source
+      const context = scope === 'All' ? '<span>· ' + device + '</span>' : ''
+      const progress = source === 'Studio'
+      const link = source === 'Likeness' ? '<small aria-label="Link"> ↗</small>' : ''
+      return '<div class="row' + (unread ? ' unread' : '') + '"><div class="meta">' + (unread ? '<span class="sr">Unread</span>' : '') + name + context +
+        '<time>' + age + '</time></div><div class="title">' + message + link + (progress ? '<span>68%</span>' : '') +
+        '</div>' + (progress ? '<div class="progress"></div>' : '') + '</div>'
+    }).join('')
+}
+document.querySelector('#groups').onchange = event => samples(event.target.value)
+document.querySelector('#filters').onchange = event => queue(event.target.value)
+samples(document.querySelector('#groups :checked').value)
+queue(document.querySelector('#filters :checked').value)
+</script>
+</html>

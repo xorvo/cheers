@@ -71,7 +71,7 @@ See the [Mac command guide](docs/inbox.md), [sound library](docs/sounds.md) and 
 
 ## Development
 
-[Build and test](docs/development.md) · [Shared API](docs/shared-api.md) · [Release process](docs/release-process.md) · [Latest release](https://github.com/xorvo/cheers/releases/latest)
+[Build and test](docs/development.md) · [Design system](design/README.md) · [Shared API](docs/shared-api.md) · [Release process](docs/release-process.md) · [Latest release](https://github.com/xorvo/cheers/releases/latest)
 
 ## License
 

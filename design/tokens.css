@@ -1,0 +1,30 @@
+/* Generated from design/tokens.json v1.0.0 by design/generate.swift. */
+:root {
+  --color-accent: #C1FC4C;
+  --color-canvas: #080908;
+  --color-dismiss: #007358;
+  --color-mute: #50524B;
+  --color-onAccent: #142000;
+  --color-panel: #121312;
+  --color-read: #BBBDB8;
+  --color-secondary: #A5A7A3;
+  --color-text: #FCFCF9;
+  --color-track: #30332D;
+  --size-caption: 14px;
+  --size-choice: 24px;
+  --size-count: 22px;
+  --size-device: 15px;
+  --size-heading: 54px;
+  --size-headingLine: 58px;
+  --size-hitTarget: 44px;
+  --size-inset: 25px;
+  --size-marker: 5px;
+  --size-progress: 2px;
+  --size-rowPadding: 16px;
+  --size-source: 16px;
+  --size-title: 27px;
+  --motion-detail: 0.29s;
+  --motion-rows: 0.21s;
+  --motion-selection: 0.17s;
+  --motion-undo: 5.1s;
+}

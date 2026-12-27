@@ -1,0 +1,60 @@
+# Cheers design system
+
+Open [the interactive specimen](index.html) in a browser to compare the palette, type scale, layout and motion values. Switch between **All**, **Device** and **Source** to see which information each row keeps. The page runs offline with sample data.
+
+The [iPhone queue](../ios/App/InboxView.swift) is the first native implementation. This guide gives other clients a starting point when they adopt the design. The Mac menu bar, Linux desktop notifications and terminal output keep their existing behavior.
+
+## Using the tokens
+
+[Design tokens](tokens.json) are the source of truth. Version 1 has three groups.
+
+| Group | Representation | How to apply it |
+| --- | --- | --- |
+| `color` | Opaque sRGB `#RRGGBB` | Map each role to a native color. Preserve the distinction between foreground, background and action labels. |
+| `size` | Logical units at default text size | Start with points on Apple platforms or CSS pixels on the web. Scale text and allow rows to grow with accessibility settings. |
+| `motion` | Seconds | Use native transitions with these target durations. `undo` is the time available to reverse a dismissal. |
+
+Swift clients can include [CheersDesign.swift](../Shared/CheersDesign.swift) directly. It depends only on Foundation. The [iOS adapter](../ios/App/Metro.swift) converts packed RGB integers into SwiftUI colors and owns native feedback. Web views can link [tokens.css](tokens.css). A Linux client can read the JSON at build time and convert the same values to its toolkit's types.
+
+| JSON path | Swift | CSS |
+| --- | --- | --- |
+| `color.accent` | `CheersDesign.Color.accent` | `var(--color-accent)` |
+| `size.rowPadding` | `CheersDesign.Size.rowPadding` | `var(--size-rowPadding)` |
+| `motion.rows` | `CheersDesign.Motion.rows` | `var(--motion-rows)` |
+
+## Queue anatomy
+
+**Heading.** Set CHEERS in spaced capitals above a light, tightly tracked heading. Use **All** for the active queue. Keep the same size and baseline when it changes to a device or source name. The reference heading is 54 in a 58-unit line, with a raised lime count and a down chevron. Leave four units between the heading and the list, then use normal row padding. Reserve room for the count and the clear action on narrow screens. Expose the full name to assistive technology even when the visual label truncates.
+
+**Filter.** The heading opens a single-choice list. Show all active notifications, then group choices by device and source. Use the stable device ID for identity and the exact source name for matching. Count across the entire active queue, including read messages. Apply a choice immediately, indicate selection with a checkmark, and offer a single action to clear it. Filtering leaves notification delivery unchanged. Keep search and less frequent views in the secondary menu.
+
+**Row.** Align the heading, metadata and message on a common leading edge. Separate rows with space on a continuous dark canvas. Use the system sans serif or Helvetica Neue with a light heading, regular title and medium source. Start with the source, device and a right-aligned age. Drop the device when filtered by device. Under a source filter, lead with the sending device. Reserve the title line for the message and optional link indicator or percentage. Draw a thin progress bar only when progress exists.
+
+**States.** Pair lime source text with a square unread marker. Read rows lose the marker and use the quieter read color. Use an icon and an accessible label for attention, muted sources, links and saved items. Announce the percentage as well as drawing progress. Use dark `onAccent` text on lime controls. Keep pending changes, sync failures and retry actions visible when relevant. If a filtered queue empties, offer a way back to All.
+
+**Actions.** Open a row to read its details. Open a web link only on an explicit action. A right swipe dismisses locally and offers Undo. Restore older items from Dismissed. A left swipe reveals read status and source mute actions. Muting suppresses future alerts on that phone while the source stays in the queue. Confirm deletion separately because it affects all paired devices.
+
+## Motion and feedback
+
+Give one cue when the user's action takes effect. Keep passive sync, scrolling, opening an incoming alert and unchanged selections quiet. Gesture sounds start off and have their own setting. Incoming notification sound rules are independent.
+
+| Event | Motion | Native haptic | Optional sound |
+| --- | --- | --- | --- |
+| Change or clear a filter | Replace the heading and move matching rows into place | Selection tick | Pebble |
+| Open details | Move forward, then reverse on return | Soft tap | Pop |
+| Commit dismissal | Move out and close the gap | Light impact | Clink |
+| Restore | Return the row to its place | Soft tap | Pebble |
+| Change read or mute state | Update the label and marker | Selection tick | Knock |
+
+Keep the interface usable with haptics and sound disabled. Follow the platform’s reduced motion preference. Preserve immediate state changes and use a restrained fade in place of travel. On touch screens keep actions at least 44 logical units across. On desktop expose equivalent commands through visible menus and keyboard navigation. Keep focus visible and ensure every swipe has an accessible alternative.
+
+## Changing the system
+
+Edit the JSON and regenerate both checked-in outputs from the repository root.
+
+```sh
+swift design/generate.swift
+swift design/generate.swift --check
+```
+
+The check exits with an error if either output is missing or stale. Update the specimen and component guidance when adding a role. Use a patch version for value tuning, a minor version for additions, and a major version for removals, renames or changes to units or meaning. Document the replacement path for any breaking change. Review long names, large type, empty queues, unread and muted states, keyboard access and reduced motion before adopting a revision.
