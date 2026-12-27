@@ -1,0 +1,13 @@
+{
+  "id":"02",
+  "title":"Open a notification",
+  "prompt":"Which sound moves best with the drawer?",
+  "previewDrawer": true,
+  "sounds":[
+    {"id":"A","name":"Flick"},
+    {"id":"B","name":"Slash"},
+    {"id":"C","name":"Veil","atPress":true},
+    {"id":"D","name":"Silk"},
+    {"id":"E","name":"Glide"}
+  ]
+}

@@ -26,12 +26,16 @@ use tokio::{net::TcpListener, task::LocalSet, time::timeout};
 struct Sound {
     id: String,
     name: String,
+    #[serde(default, rename = "atPress")]
+    at_press: bool,
 }
 #[derive(Deserialize, Serialize)]
 struct Round {
     id: String,
     title: String,
     prompt: String,
+    #[serde(default, rename = "previewDrawer")]
+    preview_drawer: bool,
     sounds: Vec<Sound>,
 }
 #[derive(Deserialize, Serialize, PartialEq)]

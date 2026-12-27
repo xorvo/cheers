@@ -14,6 +14,14 @@ const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const find = id => round.sounds.find(s => s.id === id)
 const label = id => id+' · '+find(id).name
+const motion = name => 1000*parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-'+name))
+let active, preview
+function resetPreview(){
+  if(!preview)return
+  preview.cancel()
+  preview=null
+  $('rows').firstChild.classList.remove('lit')
+}
 function setURL(id) {
   url.searchParams.set('variant',id)
   history.replaceState(null,'',url)
@@ -38,18 +46,24 @@ function update(){
 }
 function stop(){
   sequence++
+  resetPreview()
   if(source) {source.stop();source=null}
   document.querySelectorAll('.sounding').forEach(el=>el.classList.remove('sounding'))
   $('repeat').lastChild.textContent=' Play 3 times'
 }
-async function play(id,count=1) {
+async function play(id,count=1,row=null) {
   stop()
   const serial = sequence
+  const demo = round.previewDrawer && !row && !reduced.matches
+  if(demo && active) closeDetail(false)
   select(id)
   const clip = clips.get(id)
   if (authorized && !closed) $('status').textContent=''
   try {
-    if (context.state!=='running') await context.resume()
+    // Unlock Web Audio inside the gesture, before waiting for the press highlight.
+    const ready = context.state==='running' ? Promise.resolve() : context.resume()
+    if(row) showDetail(row)
+    await ready
     if (serial!==sequence) return
     if (count>1) $('repeat').lastChild.textContent=' Stop'
     for(let n=0;n<count;n++){
@@ -58,14 +72,22 @@ async function play(id,count=1) {
       source=node
       node.buffer=clip.buffer
       node.connect(context.destination)
-      node.start()
+      const press = (row || demo) && !reduced.matches ? motion('press') : 0
+      if(demo) previewDetail(press)
+      const delay = round.previewDrawer && !find(id).atPress ? press : 0
+      node.start(context.currentTime + delay/1000)
       clip.el.classList.add('sounding')
       heard.add(id)
       update()
-      await wait(Math.max(220,clip.buffer.duration*1000))
+      await wait(delay+Math.max(220,clip.buffer.duration*1000))
       if(serial!==sequence) return
       clip.el.classList.remove('sounding')
-      if(n+1<count) await wait(260)
+      if(demo && preview){
+        await preview.finished.catch(()=>{})
+        if(serial!==sequence)return
+        resetPreview()
+      }
+      if(n+1<count) await wait(demo?140:260)
     }
     if(serial===sequence) stop()
   } catch {
@@ -116,36 +138,57 @@ const queue=[
   ['GitHub','Mac mini','8m','Review requested','The new notification layout is ready for review.'],
   ['Music','Studio','12m','Export finished','The final mix is ready in your project folder.']
 ]
+function fillDetail(row){
+  const [source,device,,message,body]=queue[row.dataset.index]
+  $('source').textContent=source+' · '+device
+  $('message').textContent=message
+  $('body').textContent=body
+}
+// Waveform comparisons run without moving keyboard focus or leaving the list.
+function previewDetail(press){
+  const row=$('rows').firstChild
+  row.classList.add('lit')
+  fillDetail(row)
+  const slide=motion('detail'), hold=140, back=motion('rows')
+  const duration=slide+hold+back
+  const off='translateX(101%)'
+  preview=$('detail').animate([
+    {transform:off,easing:'cubic-bezier(.2,.72,.16,1)'},
+    {transform:'translateX(0)',offset:slide/duration},
+    {transform:'translateX(0)',offset:(slide+hold)/duration,easing:'ease-in-out'},
+    {transform:off}
+  ],{delay:press,duration})
+}
+async function showDetail(row){
+  active=row
+  row.classList.add('lit')
+  fillDetail(row)
+  if(!reduced.matches)await wait(motion('press'))
+  if(active!==row)return
+  $('list').inert=true
+  $('detail').inert=false
+  $('detail').parentElement.classList.add('open')
+  $('back').focus({preventScroll:true})
+}
+function closeDetail(focus=true){
+  if(!active)return
+  $('detail').parentElement.classList.remove('open')
+  $('detail').inert=true
+  $('list').inert=false
+  active.classList.remove('lit')
+  if(focus)active.focus({preventScroll:true})
+  active=null
+}
 function mock(){
-  let active
-  queue.forEach(([source,device,time,message,body])=>{
+  queue.forEach(([source,device,time,message],index)=>{
     const el=document.createElement('button')
     el.className='row'
+    el.dataset.index=index
     el.innerHTML='<span class="meta">'+source+' <small>'+device+'</small><time>'+time+'</time></span><span class="title">'+message+'</span>'
-    el.onclick=async()=>{
-      if(active)return
-      active=el
-      el.classList.add('lit')
-      play(current)
-      $('source').textContent=source+' · '+device
-      $('message').textContent=message
-      $('body').textContent=body
-      if(!reduced.matches)await wait(70)
-      $('list').inert=true
-      $('detail').inert=false
-      $('detail').parentElement.classList.add('open')
-      $('back').focus({preventScroll:true})
-    }
+    el.onclick=()=>{if(!active)play(current,1,el)}
     $('rows').append(el)
   })
-  $('back').onclick=()=>{
-    $('detail').parentElement.classList.remove('open')
-    $('detail').inert=true
-    $('list').inert=false
-    active.classList.remove('lit')
-    active.focus({preventScroll:true})
-    active=null
-  }
+  $('back').onclick=()=>closeDetail()
   const count=()=>{$('list').querySelector('sup').textContent=matchMedia('(max-width:850px)').matches?'02':'04'}; count(); addEventListener('resize',count)
 }
 function choose(id){
@@ -246,7 +289,9 @@ async function init(){
   round.sounds.forEach((s,i)=>track(s,buffers[i]))
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
-  $('instruction').textContent='Play a sound below, then tap a notification to try it.'
+  $('instruction').textContent=round.previewDrawer && !reduced.matches
+    ? 'Tap a sound to see it with the slide.' + (round.id==='02'?' C is unchanged.':'')
+    : 'Play a sound below, then tap a notification to try it.'
   $('repeat').disabled=false
   if(!authorized)$('status').textContent='Preview only. Use the private review link to give feedback.'
   update()

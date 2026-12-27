@@ -12,4 +12,20 @@ Does a short isolated contact feel better than the current rising gesture? The f
 | D | Knock | The first Knock with the upper frequencies of Pebble |
 | E | Current | Existing Lift WAV unchanged |
 
+Revision requested. Carry C forward as the reference.
+
+## Round 02
+
+Does a short rush of air at the start of drawer travel make the sound and motion feel connected? The comparison runs the slide on each waveform tap. The mock notifications still open normally. Reduced Motion skips the preview animation and its delay.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Flick | A short, dry cut |
+| B | Slash | A brighter edge over a falling rush of air |
+| C | Veil | Original round 01 C file and timing at press |
+| D | Silk | A softer air layer blended with Veil |
+| E | Glide | A lower, longer sweep that follows the drawer as it settles |
+
+Run `swift render.swift` inside rounds/02 to rebuild. The Swift renderer shapes seeded noise with moving bandpass filters, layers it and fades the tails. D also reads the original Veil recording.
+
 Decision pending.

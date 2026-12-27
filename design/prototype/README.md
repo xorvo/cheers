@@ -25,3 +25,5 @@ Run `./feedback.sh HOST` in this directory over SSH. The server stores the activ
 6. To retire the listener, run `systemctl --user disable --now cheers-review.service` on the review host. Keep receipts private. To rotate access, move the key out of state and restart the review service. Generate a fresh link on the host from the service working directory with `LISTEN=LAN_IP:PORT ROUND=rounds/02 ./cheers-review link`.
 
 For a different project, reuse the round manifest, single-decision receipt and review loop. Replace the sample interaction in web/studio.js and the app theme. The candidate IDs belong to a particular round.
+
+Set `previewDrawer` to true in a round manifest to animate the drawer during waveform playback. The sound then starts with drawer travel after the press highlight. Add `"atPress": true` to an individual sound to preserve the original onset during a comparison. Reduced Motion keeps playback immediate.
