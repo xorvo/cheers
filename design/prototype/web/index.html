@@ -21,11 +21,16 @@
 </header>
 <main>
   <section class="intro">
-    <h1 id="title">Open a notification</h1>
+    <h1 id="title">Sound review</h1>
     <p id="instruction">Loading the sound previews…</p>
   </section>
   <section class="controls">
-    <div class="bar"><strong>Sounds</strong><span id="progress">0 heard</span><button id="repeat" disabled><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 11V8Q2 5 5 5H17m-4-4 4 4-4 4M18 9v3q0 3-3 3H3m4-4-4 4 4 4"/></svg> Play 3 times</button></div>
+    <div class="bar">
+      <strong id="soundsLabel">Sounds</strong>
+      <label id="pair" hidden><input type="checkbox" id="withFelt">Play Felt first</label>
+      <span id="progress">0 heard</span>
+      <button id="repeat" disabled><svg width="16" height="16" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M2 11V8Q2 5 5 5H17m-4-4 4 4-4 4M18 9v3q0 3-3 3H3m4-4-4 4 4 4"/></svg> Play 3 times</button>
+    </div>
     <div id="tracks"></div>
     <div id="feedback">
       <div class="bar decision"><button id="review" disabled>Give feedback <span>→</span></button><span id="help">Tap the heart to shortlist.</span></div>
@@ -63,7 +68,7 @@
 <dialog id="confirm">
   <button class="close" aria-label="Cancel">×</button>
   <h2 id="finalTitle"></h2>
-  <p>This ends the review for opening a notification. Nothing ships from this demo.</p>
+  <p id="scope">This ends the review for opening a notification. Nothing ships from this demo.</p>
   <button class="primary" id="sign">Confirm sign-off</button>
   <button id="cancel">Go back</button>
 </dialog>

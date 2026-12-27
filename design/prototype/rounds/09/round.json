@@ -1,0 +1,13 @@
+{
+  "id":"09",
+  "interaction":"dismiss",
+  "title":"Dismiss a notification",
+  "prompt":"Which dismissal goes best with Felt?",
+  "sounds":[
+    {"id":"A","name":"Octave"},
+    {"id":"B","name":"Fall"},
+    {"id":"C","name":"Damper"},
+    {"id":"D","name":"Brush"},
+    {"id":"E","name":"Chord"}
+  ]
+}

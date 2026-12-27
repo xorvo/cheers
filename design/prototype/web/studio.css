@@ -113,3 +113,24 @@ textarea{font:inherit;padding:10px;width:100%;background:#fff;border:1px solid #
 }
 @media(max-width:365px){body{padding-inline:12px}.round{font-size:10px}.bar{gap:7px}.meta{gap:5px}.play small{display:none}.play{grid-template-columns:33px 10px 69px 1fr}.title{font-size:20px}#help{font-size:12px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Dismissal review. The green action stays behind the moving row. */
+#pair{display:flex;align-items:center;gap:7px;margin:0;min-height:44px;cursor:pointer;font-weight:500}
+#pair input{accent-color:var(--ink);width:17px;height:17px;margin:0}
+:where(.dismiss) .row{background:var(--color-canvas);touch-action:pan-y pinch-zoom;user-select:none;-webkit-user-select:none;cursor:grab}
+.dismiss .row::before{content:"✓";display:flex;align-items:center;justify-content:flex-end;box-sizing:border-box;padding-right:30px;position:absolute;inset:0 100% 0 -100%;background:var(--color-dismiss);color:white;font-size:25px;pointer-events:none}
+.dismiss .row.dragging{cursor:grabbing;box-shadow:none;background:none}
+.dismiss .row.dragging:not(.armed)::before{background:#26483b}
+.dismiss .row.armed::before{font-weight:600}
+@media(max-width:850px){
+  .dismiss h1{font-size:clamp(28px,8.2vw,36px)}
+  .dismiss .intro{margin-bottom:12px}
+  .dismiss .play{height:51px}
+  .dismiss .controls>.bar{gap:9px}
+  .dismiss .controls>.bar,.dismiss #progress{font-size:13px}
+}
+@media(max-width:365px){
+  .dismiss #progress{font-size:11px}
+  .dismiss #repeat{gap:4px}
+  .dismiss #pair{gap:4px}
+}

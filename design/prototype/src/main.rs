@@ -29,11 +29,20 @@ struct Sound {
     #[serde(default, rename = "atPress")]
     at_press: bool,
 }
+#[derive(Default, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Interaction {
+    #[default]
+    Open,
+    Dismiss,
+}
 #[derive(Deserialize, Serialize)]
 struct Round {
     id: String,
     title: String,
     prompt: String,
+    #[serde(default)]
+    interaction: Interaction,
     #[serde(default, rename = "previewDrawer")]
     preview_drawer: bool,
     sounds: Vec<Sound>,
@@ -202,6 +211,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         files.insert(format!("/{}/{}.wav", round.id, sound.id), Bytes::from(wav));
     }
     assert_eq!(files.len(), round.sounds.len());
+    if matches!(round.interaction, Interaction::Dismiss) {
+        // The approved opening sound is a reference, never a dismissal vote.
+        files.insert(
+            "/open.wav".into(),
+            Bytes::from_static(include_bytes!("../rounds/08/C.wav")),
+        );
+    }
     fs::create_dir_all("state")?;
     if !std::path::Path::new("state/key").exists() {
         let mut b = [0u8; 16];

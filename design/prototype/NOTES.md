@@ -105,3 +105,23 @@ Which piano character fits the gesture? All five use F4, start at press and last
 | E | Digital | A glassy FM attack with a soft chorus |
 
 **Approved in round 08 — C, [Felt](rounds/08/C.wav).** For opening a notification, play the 395 ms F4 piano cue at press. The approved recording is identical to round 07 C. This sign-off closes the prototype review.
+
+# Dismissing a notification
+
+## Round 09
+
+Which gesture sounds like a natural counterpart to Felt? All five use the same piano model and soundboard as the approved opening cue. Run `rounds/09/render.sh` to rebuild them. The mock plays the selected sound only when the swipe commits. The paired preview opens with the exact round 08 C file.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Octave | A single F3 with an earlier damper, one octave below the opening note |
+| B | Fall | A light F4 followed by C4 as the gap closes |
+| C | Damper | Key return and a trace of the F strings |
+| D | Brush | Felt sliding over the strings, settling onto a muted C4 |
+| E | Chord | A soft F major chord with a shared release |
+
+Decision pending.
+
+## Subsequent reviews
+
+Once dismissal is signed off, compare undo against the chosen dismissal. Then explore the two filter gestures together and reserve the lightest cue for frequent read, save and mute changes. Review and sign off each gesture separately. Incoming alerts retain their own sound settings.
