@@ -35,6 +35,7 @@ enum Interaction {
     #[default]
     Open,
     Dismiss,
+    Undo,
 }
 #[derive(Deserialize, Serialize)]
 struct Round {
@@ -211,11 +212,17 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         files.insert(format!("/{}/{}.wav", round.id, sound.id), Bytes::from(wav));
     }
     assert_eq!(files.len(), round.sounds.len());
-    if matches!(round.interaction, Interaction::Dismiss) {
-        // The approved opening sound is a reference, never a dismissal vote.
+    // Approved references are independent of the candidates for this round.
+    if matches!(round.interaction, Interaction::Dismiss | Interaction::Undo) {
         files.insert(
             "/open.wav".into(),
             Bytes::from_static(include_bytes!("../rounds/08/C.wav")),
+        );
+    }
+    if matches!(round.interaction, Interaction::Undo) {
+        files.insert(
+            "/dismiss.wav".into(),
+            Bytes::from_static(include_bytes!("../rounds/10/A.wav")),
         );
     }
     fs::create_dir_all("state")?;

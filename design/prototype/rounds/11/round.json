@@ -1,0 +1,13 @@
+{
+  "id":"11",
+  "interaction":"undo",
+  "title":"Undo a dismissal",
+  "prompt":"Which sound feels right when the row comes back?",
+  "sounds":[
+    {"id":"A","name":"Lift"},
+    {"id":"B","name":"Return"},
+    {"id":"C","name":"Bloom"},
+    {"id":"D","name":"Brush"},
+    {"id":"E","name":"Echo"}
+  ]
+}

@@ -136,6 +136,22 @@ When should the low note come through relative to the brush? Run `rounds/10/rend
 
 **Approved in round 10 — A, [Octave](rounds/10/A.wav).** Play this 328 ms F3 piano cue when the dismissal commits. It is one octave below the approved F4 opening cue, Felt, and identical to round 09 A. This sign-off closes the dismissal review.
 
+# Undoing a dismissal
+
+## Round 11
+
+Which sound feels right when the row comes back? Run `rounds/11/render.sh` to render five variations with the Felt instrument. A committed swipe plays the approved Octave file. Undo starts the candidate with the returning row. Waveform previews leave 600 ms between the two onsets unless the listener disables the reference.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Lift | A light F3 picks up the dismissal and rises to F4 after 82 ms |
+| B | Return | A single C4 with a short, audible key release |
+| C | Bloom | F3, C4 and F4 overlap in a soft upward roll |
+| D | Brush | A brightening sweep of felt lands on F4 |
+| E | Echo | A single F4 with a faint F5 resonance after the hammer lifts |
+
+Decision pending.
+
 ## Subsequent reviews
 
-Once dismissal is signed off, compare undo against the chosen dismissal. Then explore the two filter gestures together and reserve the lightest cue for frequent read, save and mute changes. Review and sign off each gesture separately. Incoming alerts retain their own sound settings.
+Continue after Undo with revealing filters, then changing or clearing a filter, then the shared cue for read, save and mute changes. Review and sign off each interaction separately. Incoming alerts retain their own sound settings.

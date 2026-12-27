@@ -15,12 +15,15 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const find = id => round.sounds.find(s => s.id === id)
 const label = id => id+' · '+find(id).name
 const motion = name => 1000*parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-'+name))
-let active, preview, felt, drag
+let active, preview, felt, octave, drag, cancelUndo
 const dismissing = () => round?.interaction==='dismiss'
+const undoing = () => round?.interaction==='undo'
+const swipeEnabled = () => dismissing() || undoing()
 const rowMotion = []
 function resetPreview(){
   for(const animation of rowMotion.splice(0)) animation.cancel()
-  if(dismissing()) updateCount()
+  if(swipeEnabled()) updateCount()
+  cancelUndo?.()
   if(!preview)return
   preview.cancel()
   preview=null
@@ -65,10 +68,10 @@ function cue(buffer, delay=0){
 async function play(id,count=1,row=null,distance=0) {
   stop()
   const serial = sequence
-  const demo = !dismissing() && round.previewDrawer && !row && !reduced.matches
-  const opening = dismissing() && row && !distance
-  const pair = dismissing() && !row && $('withFelt').checked
-  if((demo || dismissing()) && active) closeDetail(false)
+  const demo = !swipeEnabled() && round.previewDrawer && !row && !reduced.matches
+  const opening = swipeEnabled() && row && !distance
+  const pair = !row && $('withReference').checked
+  if((demo || swipeEnabled()) && active) closeDetail(false)
   if(!opening)select(id)
   const clip = clips.get(id)
   if (authorized && !closed) $('status').textContent=''
@@ -86,7 +89,20 @@ async function play(id,count=1,row=null,distance=0) {
     for(let n=0;n<count;n++){
       if(serial!==sequence || document.hidden) break
       const press = reduced.matches ? 0 : motion('press')
-      if(pair){
+      const target = row || $('rows').firstChild
+      if(undoing()){
+        if(row || pair){
+          const lead = previewDismiss(target,distance)
+          cue(octave,lead)
+          if(lead)await wait(lead)
+          if(serial!==sequence)return
+          updateCount(1)
+          const restore = await offerUndo(!!row)
+          if(serial!==sequence || document.hidden)return
+          if(!restore){stop();return}
+        }
+        restoreRow(target)
+      }else if(pair){
         cue(felt)
         if(!reduced.matches)previewDetail(press)
         await wait(reduced.matches?620:press+motion('detail')+140+motion('rows')+80)
@@ -95,7 +111,7 @@ async function play(id,count=1,row=null,distance=0) {
       }
       if(demo) previewDetail(press)
       const delay = dismissing()
-        ? previewDismiss(row || $('rows').firstChild,distance)
+        ? previewDismiss(target,distance)
         : round.previewDrawer && !find(id).atPress ? press : 0
       cue(clip.buffer,delay)
       if(delay)await wait(delay)
@@ -115,22 +131,16 @@ async function play(id,count=1,row=null,distance=0) {
       if(dismissing()){
         await wait(Math.max(0,(row?940:570)-Math.max(220,clip.buffer.duration*1000)))
         if(serial!==sequence)return
-        resetPreview()
-        if(!reduced.matches){
-          const restored = row || $('rows').firstChild
-          const options = {duration:motion('release'),easing:'ease-out'}
-          rowMotion.push(restored.animate([{opacity:0},{opacity:1}],options))
-          for(let next=restored.nextElementSibling;next;next=next.nextElementSibling){
-            rowMotion.push(next.animate([{transform:'translateY(-'+restored.offsetHeight+'px)'},{transform:'translateY(0)'}],options))
-          }
-          await wait(options.duration)
-          if(serial!==sequence)return
-        }
+        restoreRow(target)
+        if(!reduced.matches)await wait(motion('release'))
+        if(serial!==sequence)return
       }
       if(n+1<count) await wait(demo?140:260)
     }
     if(serial===sequence) stop()
   } catch {
+    if(serial!==sequence)return
+    stop()
     $('status').textContent='Playback paused. Tap the sound again to resume.'
   }
 }
@@ -244,6 +254,37 @@ function previewDismiss(row, distance){
   }
   return lead
 }
+function restoreRow(row){
+  resetPreview()
+  if(reduced.matches)return
+  const options = {duration:motion(undoing()?'rows':'release'),easing:'ease-out'}
+  rowMotion.push(row.animate([{opacity:0},{opacity:1}],options))
+  for(let next=row.nextElementSibling;next;next=next.nextElementSibling){
+    rowMotion.push(next.animate([{transform:'translateY(-'+row.offsetHeight+'px)'},{transform:'translateY(0)'}],options))
+  }
+}
+// Real swipes wait for an explicit tap. Waveform comparisons simulate that tap.
+function offerUndo(manual){
+  return new Promise(resolve=>{
+    const bar=$('undoBar'), button=$('undo')
+    $('list').inert=true
+    bar.hidden=false
+    const press=manual || reduced.matches ? 0 : motion('press')
+    const highlight=press && setTimeout(()=>button.classList.add('lit'),600-press)
+    const timer=setTimeout(()=>finish(!manual),manual?motion('undo'):600)
+    function finish(restore){
+      clearTimeout(highlight)
+      clearTimeout(timer)
+      button.classList.remove('lit')
+      button.onclick=cancelUndo=null
+      bar.hidden=true
+      $('list').inert=false
+      resolve(restore)
+    }
+    button.onclick=()=>finish(true)
+    cancelUndo=()=>finish(false)
+  })
+}
 function swipe(row){
   let moved=false, tracking, snapBack
   row.addEventListener('pointerdown',e=>{
@@ -295,14 +336,14 @@ function mock(){
     const el=document.createElement('button')
     el.className='row'
     el.dataset.index=index
-    if(dismissing())swipe(el)
+    if(swipeEnabled())swipe(el)
     el.innerHTML='<span class="meta">'+source+' <small>'+device+'</small><time>'+time+'</time></span><span class="title">'+message+'</span>'
     el.onclick=()=>{if(!active)play(current,1,el)}
     $('rows').append(el)
   })
   $('back').onclick=()=>closeDetail()
   updateCount()
-  addEventListener('resize',()=>updateCount())
+  addEventListener('resize',()=>updateCount(cancelUndo?1:0))
 }
 function choose(id){
   favorite=id
@@ -335,7 +376,7 @@ function finish(decision){
   for(const d of document.querySelectorAll('dialog[open]'))d.close()
   $('review').hidden=$('help').hidden=true
   $('status').textContent=decision.action==='approve'
-    ? 'Signed off on '+label(decision.favorite)+'. Review complete.'
+    ? 'Signed off on '+label(decision.favorite)+' for this interaction.'
     : 'Feedback saved for round '+round.id+'. The next round will appear here when ready.'
   update()
 }
@@ -370,7 +411,8 @@ $('phone').onclick=async()=>{
 $('repeat').onclick=()=>$('repeat').textContent.trim()==='Stop'?stop():play(current,3)
 document.addEventListener('keydown',e=>{
   if(!current||document.querySelector('dialog[open]')||e.metaKey||e.altKey||e.ctrlKey||e.repeat)return
-  if(e.key==='Escape'&&$('list').inert){$('back').click();return}
+  if(e.key==='Escape'&&cancelUndo){stop();return}
+  if(e.key==='Escape'&&active){$('back').click();return}
   if(e.code==='Space'&&e.target===document.body){e.preventDefault();play(current)}
   if(!['ArrowLeft','ArrowRight'].includes(e.key))return
   e.preventDefault()
@@ -395,13 +437,20 @@ async function init(){
   $('question').textContent=round.prompt
   $('number').textContent=round.id
   context=new (window.AudioContext||window.webkitAudioContext)()
-  if(dismissing()){
+  if(swipeEnabled()){
     document.body.classList.add('dismiss')
     $('soundsLabel').hidden=true
     $('pair').hidden=false
-    $('scope').textContent='This ends the dismissal review. Nothing ships from this demo.'
-    document.querySelector('.hint').textContent='Tap a row to open it with Felt. Swipe right to dismiss. Rows reset for the next try.'
+    $('scope').textContent='This ends the '+(undoing()?'Undo':'dismissal')+' review. Nothing ships from this demo.'
+    document.querySelector('.hint').textContent=undoing()
+      ? 'Tap to hear Felt. Swipe right to hear Octave. Tap Undo to try the selected sound.'
+      : 'Tap a row to open it with Felt. Swipe right to dismiss. Rows reset for the next try.'
     felt=await context.decodeAudioData(await (await get('/open.wav')).arrayBuffer())
+    if(undoing()){
+      $('pair').lastChild.textContent='Play Octave first'
+      $('withReference').checked=true
+      octave=await context.decodeAudioData(await (await get('/dismiss.wav')).arrayBuffer())
+    }
   }
   const buffers=await Promise.all(round.sounds.map(async s=>{
     const wav=await (await get('/'+round.id+'/'+s.id+'.wav')).arrayBuffer()
@@ -410,7 +459,9 @@ async function init(){
   round.sounds.forEach((s,i)=>track(s,buffers[i]))
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
-  $('instruction').textContent=dismissing()
+  $('instruction').textContent=undoing()
+    ? 'Swipe right, then tap Undo. Or play a sound below.'
+    : dismissing()
     ? 'Swipe a row right to dismiss. Tap it to hear Felt.'
     : round.previewDrawer && !reduced.matches
     ? 'Tap a sound to see it with the slide.' + (['02','03'].includes(round.id)?' C is unchanged.':'')
