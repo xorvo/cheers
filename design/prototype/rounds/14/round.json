@@ -1,0 +1,13 @@
+{
+  "id":"14",
+  "interaction":"selection",
+  "title":"Change a filter",
+  "prompt":"Which sound fits both choosing a filter and clearing it?",
+  "sounds":[
+    {"id":"A","name":"Latch"},
+    {"id":"B","name":"Pin"},
+    {"id":"C","name":"Velvet"},
+    {"id":"D","name":"Notch"},
+    {"id":"E","name":"Glass"}
+  ]
+}

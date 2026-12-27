@@ -10,7 +10,7 @@ base=.local/share/cheers-review
 test -f "rounds/$round/round.json"
 ssh "$host" "umask 077; mkdir -p $base/{state,app,rounds} ~/.config/systemd/user"
 rsync -a Cargo.toml Cargo.lock src web "$host:$base/app/"
-rsync -aR rounds/08/C.wav rounds/10/A.wav "$host:$base/app/"
+rsync -aR rounds/08/C.wav rounds/10/A.wav rounds/13/B.wav "$host:$base/app/"
 rsync -a ../tokens.css "$host:$base/"
 rsync -a "rounds/$round/" "$host:$base/staging-$round/"
 ssh "$host" bash -s -- "$address" "$round" <<'REMOTE'

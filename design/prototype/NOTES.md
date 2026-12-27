@@ -182,8 +182,24 @@ How much travel and weight should the landing have? Run `rounds/13/render.sh` to
 | D | Wood | The original 49 ms spacing with more low resonance on landing |
 | E | Touch | Round 12 E, unchanged |
 
+**Approved in round 13 — B, [Drop](rounds/13/B.wav).** Play this 211 ms key release and landing as the filter chooser opens. Closing the chooser alone stays silent.
+
+# Changing or clearing a filter
+
+## Round 14
+
+Which sound works both for choosing a filter and returning to All? Run `rounds/14/render.sh` to rebuild the five cues with the Felt piano. Each is shorter than Drop. The mock plays the exact round 13 B recording on reveal. The candidate starts with the 170 ms selection transition. Reselecting the current filter stays silent.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Latch | The low F3 landing from Drop without the initial release |
+| B | Pin | A short C4 with a crisp attack |
+| C | Velvet | The F4 of Felt, softly damped |
+| D | Notch | Two key contacts 26 ms apart, without a string |
+| E | Glass | A light F5 over quiet C4 |
+
 Decision pending.
 
 ## Subsequent reviews
 
-After revealing filters, review changing or clearing a filter, then the shared cue for read, save and mute changes. Review and sign off each interaction separately. Incoming alerts retain their own sound settings.
+After filter selection, review the shared cue for read, save and mute changes. That completes the six gesture sounds. Incoming alerts retain their own sound settings.

@@ -37,6 +37,7 @@ enum Interaction {
     Dismiss,
     Undo,
     Reveal,
+    Selection,
 }
 #[derive(Deserialize, Serialize)]
 struct Round {
@@ -218,6 +219,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         files.insert(
             "/open.wav".into(),
             Bytes::from_static(include_bytes!("../rounds/08/C.wav")),
+        );
+    }
+    if matches!(round.interaction, Interaction::Selection) {
+        files.insert(
+            "/reveal.wav".into(),
+            Bytes::from_static(include_bytes!("../rounds/13/B.wav")),
         );
     }
     if matches!(round.interaction, Interaction::Undo) {

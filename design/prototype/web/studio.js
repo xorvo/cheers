@@ -15,10 +15,12 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 const find = id => round.sounds.find(s => s.id === id)
 const label = id => id+' · '+find(id).name
 const motion = name => 1000*parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--motion-'+name))
-let active, preview, felt, octave, drag, cancelUndo
+let active, preview, felt, octave, drop, drag, cancelUndo
 const dismissing = () => round?.interaction==='dismiss'
 const undoing = () => round?.interaction==='undo'
 const revealing = () => round?.interaction==='reveal'
+const selecting = () => round?.interaction==='selection'
+const filterReview = () => revealing() || selecting()
 const swipeEnabled = () => dismissing() || undoing()
 const rowMotion = []
 function resetPreview(){
@@ -54,7 +56,7 @@ function update(){
 }
 function stop(){
   sequence++
-  if(revealing()) setChooser(false)
+  if(filterReview()) setChooser(false)
   resetPreview()
   if(source) {source.stop();source=null}
   document.querySelectorAll('.sounding').forEach(el=>el.classList.remove('sounding'))
@@ -67,7 +69,7 @@ function cue(buffer, delay=0){
   node.connect(context.destination)
   node.start(context.currentTime + delay/1000)
 }
-async function play(id,count=1,{row=null,distance=0,manualReveal=false}={}) {
+async function play(id,count=1,{row=null,distance=0,manualReveal=false,choice}={}) {
   stop()
   const serial = sequence
   const reference = round.interaction!=='open'
@@ -88,6 +90,11 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false}={}) {
       cue(felt)
       return
     }
+    if(selecting() && manualReveal){
+      setChooser(true)
+      cue(drop)
+      return
+    }
     if (count>1) $('repeat').lastChild.textContent=' Stop'
     for(let n=0;n<count;n++){
       if(serial!==sequence || document.hidden) break
@@ -105,6 +112,22 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false}={}) {
           if(!restore){stop();return}
         }
         restoreRow(target)
+      }else if(selecting()){
+        // Undefined previews alternate between Omarchy and All. Null is an explicit clear.
+        const next = choice===undefined ? (filter ? null : {column:1,name:'Omarchy'}) : choice
+        if(pair && choice===undefined){
+          setChooser(true)
+          cue(drop)
+          await wait(500)
+          if(serial!==sequence || document.hidden)return
+          const option = [...$('filters').children].find(el=>el.dataset.name===(next?.name || 'All'))
+          if(option && press){
+            option.classList.add('lit')
+            await wait(press)
+            if(serial!==sequence || document.hidden)return
+          }
+        }
+        applyFilter(next)
       }else if(pair){
         cue(felt)
         if(!reduced.matches)previewDetail(press)
@@ -347,6 +370,7 @@ let filter=null
 function setChooser(open){
   const panel=$('filters')
   if(panel.hidden===!open)return
+  panel.querySelector('.lit')?.classList.remove('lit')
   $('toggleFilters').setAttribute('aria-expanded',open)
   panel.hidden=!open
   $('rows').hidden=open
@@ -354,14 +378,35 @@ function setChooser(open){
   if(open)panel.scrollTop=0
   if(!reduced.matches){
     const from=open ? {opacity:0,transform:'translateX(-12px)'} : {opacity:0}
-    entering.animate([from,{opacity:1,transform:'none'}],{duration:motion('rows'),easing:'ease-out'})
+    entering.animate([from,{opacity:1,transform:'none'}],{duration:motion(!open && selecting()?'selection':'rows'),easing:'ease-out'})
   }
+}
+function applyFilter(choice){
+  const wasOpen=!$('filters').hidden
+  setChooser(false)
+  filter=choice
+  renderFilters()
+  if(selecting() && !reduced.matches){
+    const options={duration:motion('selection'),easing:'ease-out'}
+    $('toggleFilters').animate([{opacity:0.45},{opacity:1}],options)
+    if(!wasOpen && !$('rows').getAnimations().length)$('rows').animate([{opacity:0},{opacity:1}],options)
+  }
+}
+function chooseFilter(choice){
+  const same=filter?.column===choice?.column && filter?.name===choice?.name
+  if(selecting() && !same)play(current,1,{choice})
+  else {
+    stop()
+    if(!same)applyFilter(choice)
+  }
+  $('toggleFilters').focus({preventScroll:true})
 }
 function renderFilters(){
   const items=visibleQueue()
   const matches=item=>!filter || item[filter.column]===filter.name
   const toggle=$('toggleFilters')
   toggle.firstChild.textContent=filter?.name || 'All'
+  if(selecting())$('clearFilter').hidden=!filter
   toggle.querySelector('sup').textContent=String(items.filter(matches).length).padStart(2,'0')
   for(const row of $('rows').children)row.hidden=!matches(queue[row.dataset.index])
   const panel=$('filters')
@@ -370,15 +415,11 @@ function renderFilters(){
     const button=document.createElement('button')
     const title=document.createElement('span'), total=document.createElement('small')
     title.textContent=choice?.name || 'All notifications'
+    button.dataset.name=choice?.name || 'All'
     total.textContent=count
     button.setAttribute('aria-pressed',filter?.column===choice?.column && filter?.name===choice?.name)
     button.append(title,total)
-    button.onclick=()=>{
-      stop()
-      filter=choice
-      renderFilters()
-      toggle.focus({preventScroll:true})
-    }
+    button.onclick=()=>chooseFilter(choice)
     panel.append(button)
   }
   option(null,items.length)
@@ -399,6 +440,14 @@ function setupFilters(){
   toggle.setAttribute('aria-expanded','false')
   toggle.append(...$('heading').childNodes)
   $('heading').append(toggle)
+  if(selecting()){
+    const clear=document.createElement('button')
+    clear.id='clearFilter'
+    clear.setAttribute('aria-label','Clear filter')
+    clear.textContent='×'
+    clear.onclick=()=>chooseFilter(null)
+    $('heading').append(clear)
+  }
   toggle.onclick=()=>$('filters').hidden ? play(current,1,{manualReveal:true}) : stop()
   renderFilters()
   compact.addEventListener('change',()=>{
@@ -417,7 +466,7 @@ function mock(){
     $('rows').append(el)
   })
   $('back').onclick=()=>closeDetail()
-  if(revealing())return setupFilters()
+  if(filterReview())return setupFilters()
   updateCount()
   addEventListener('resize',()=>updateCount(cancelUndo?1:0))
 }
@@ -514,12 +563,22 @@ async function init(){
   $('question').textContent=round.prompt
   $('number').textContent=round.id
   context=new (window.AudioContext||window.webkitAudioContext)()
+  if(filterReview())document.body.classList.add('reveal')
+  if(selecting()){
+    document.body.classList.add('selection')
+    $('soundsLabel').hidden=true
+    $('pair').hidden=false
+    $('pair').lastChild.textContent='Play Drop first'
+    $('withReference').checked=true
+    $('scope').textContent='This ends the review for changing and clearing filters. Nothing ships from this demo.'
+    document.querySelector('.hint').textContent='Opening filters plays Drop. Choose a device or source to hear the candidate. Clear with × to hear it again.'
+    drop=await context.decodeAudioData(await (await get('/reveal.wav')).arrayBuffer())
+  }
   if(revealing()){
-    document.body.classList.add('reveal')
     $('scope').textContent='This ends the review for revealing filters. Nothing ships from this demo.'
     document.querySelector('.hint').textContent='Tap the heading to open filters. Choosing a device or source is silent. Tap a notification to compare with Felt.'
   }
-  if(swipeEnabled() || revealing()){
+  if(swipeEnabled() || filterReview()){
     felt=await context.decodeAudioData(await (await get('/open.wav')).arrayBuffer())
   }
   if(swipeEnabled()){
@@ -543,7 +602,9 @@ async function init(){
   round.sounds.forEach((s,i)=>track(s,buffers[i]))
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
-  $('instruction').textContent=revealing()
+  $('instruction').textContent=selecting()
+    ? 'Tap All, choose a filter, then tap × to clear it.'
+    : revealing()
     ? 'Tap the heading or preview a sound below.'
     : undoing()
     ? 'Swipe right, then tap Undo. Or play a sound below.'
