@@ -6,7 +6,7 @@ The [iPhone queue](../ios/App/InboxView.swift) is the first native implementatio
 
 ## Using the tokens
 
-[Design tokens](tokens.json) are the source of truth. Version 1 has three groups.
+[Design tokens](tokens.json) are the source of truth. Version 1.1 has three groups.
 
 | Group | Representation | How to apply it |
 | --- | --- | --- |
@@ -31,6 +31,8 @@ Swift clients can include [CheersDesign.swift](../Shared/CheersDesign.swift) dir
 **Row.** Align the heading, metadata and message on a common leading edge. Separate rows with space on a continuous dark canvas. Use the system sans serif or Helvetica Neue with a light heading, regular title and medium source. Start with the source, device and a right-aligned age. Drop the device when filtered by device. Under a source filter, lead with the sending device. Reserve the title line for the message and optional link indicator or percentage. Draw a thin progress bar only when progress exists.
 
 **States.** Pair lime source text with a square unread marker. Read rows lose the marker and use the quieter read color. Use an icon and an accessible label for attention, muted sources, links and saved items. Announce the percentage as well as drawing progress. Use dark `onAccent` text on lime controls. Keep pending changes, sync failures and retry actions visible when relevant. If a filtered queue empties, offer a way back to All.
+
+**Press feedback.** Light the full row with `color.pressed` and a three-unit leading edge in `color.accent`. Keep the text, marker and layout still. For fast taps, show the row for 70 ms before opening details. Maintain the highlight during the slide and fade it out over 140 ms on return. Use the same surface for filter choices and detail commands. Compact buttons use the background alone. Cancel on scroll or swipe. With reduced motion, clear the color immediately on release. Copy Link briefly changes to a checkmark and announces success to screen readers. Try pressing a row in the [specimen](index.html).
 
 **Actions.** Open a row to read its details. Open a web link only on an explicit action. A right swipe dismisses locally and offers Undo. Restore older items from Dismissed. A left swipe reveals read status and source mute actions. Muting suppresses future alerts on that phone while the source stays in the queue. Confirm deletion separately because it affects all paired devices.
 

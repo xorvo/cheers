@@ -113,7 +113,7 @@ struct DetailView: View {
         Label(title, systemImage: icon).multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
           .contentShape(Rectangle())
-      }.buttonStyle(.plain)
+      }.buttonStyle(MetroPressStyle(inset: Metro.Size.inset))
     }
   }
 }
@@ -121,6 +121,7 @@ private struct WebLinkRow: View {
   let url: URL
   @Environment(\.openURL) private var openURL
   @State private var failed = false
+  @State private var copyID: UUID?
 
   var body: some View {
     HStack(spacing: 16) {
@@ -133,11 +134,25 @@ private struct WebLinkRow: View {
             .multilineTextAlignment(.leading)
         }.frame(maxWidth: .infinity, alignment: .leading)
       }
-      Button("Copy Link", systemImage: "doc.on.doc") {
+      .buttonStyle(MetroPressStyle(inset: 8))
+      Button {
         UIPasteboard.general.url = url
-      }.labelStyle(.iconOnly).frame(minWidth: 44, minHeight: 44)
+        copyID = UUID()
+        UIAccessibility.post(notification: .announcement, argument: "Link copied")
+      } label: {
+        Image(systemName: copyID == nil ? "doc.on.doc" : "checkmark.circle.fill")
+          .contentTransition(.symbolEffect(.replace))
+          .frame(width: Metro.Size.hitTarget, height: Metro.Size.hitTarget)
+      }
+      .accessibilityLabel(copyID == nil ? "Copy Link" : "Link copied")
+      .buttonStyle(MetroPressStyle(compact: true))
+      .task(id: copyID) {
+        guard copyID != nil else { return }
+        do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+        copyID = nil
+      }
     }
-    .buttonStyle(.borderless)
+    .foregroundStyle(Metro.accent)
     .padding(.vertical, 4)
     .alert("Couldn’t open the link", isPresented: $failed) {
       Button("OK", role: .cancel) {}

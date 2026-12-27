@@ -14,6 +14,7 @@ enum Metro {
 
   static let canvas = color(CheersDesign.Color.canvas)
   static let panel = color(CheersDesign.Color.panel)
+  static let pressed = color(CheersDesign.Color.pressed)
   static let text = color(CheersDesign.Color.text)
   static let read = color(CheersDesign.Color.read)
   static let secondary = color(CheersDesign.Color.secondary)
@@ -126,5 +127,36 @@ struct GestureSettings: View {
         "Gesture sounds follow Silent Mode and your iPhone’s media volume. Notification sounds are set separately."
       )
     }
+  }
+}
+
+// Let native buttons own cancellation when scrolling or exposing swipe actions.
+// An active navigation row stays visible beneath the incoming detail page.
+struct MetroPressStyle: ButtonStyle {
+  var opening = false
+  var inset: CGFloat = 0
+  var compact = false
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.isEnabled) private var enabled
+
+  func makeBody(configuration: Configuration) -> some View {
+    let active = configuration.isPressed || opening
+    configuration.label
+      .contentShape(Rectangle())
+      .opacity(enabled ? 1 : 0.45)
+      .background {
+        Rectangle().fill(Metro.pressed)
+          .overlay(alignment: .leading) {
+            if !compact {
+              Rectangle().fill(Metro.accent).frame(width: Metro.Size.pressEdge)
+            }
+          }
+          .padding(.horizontal, -inset)
+          .opacity(active ? 1 : 0)
+          .animation(
+            active || reduceMotion ? nil : .easeOut(duration: Metro.Motion.release), value: active
+          )
+          .allowsHitTesting(false)
+      }
   }
 }

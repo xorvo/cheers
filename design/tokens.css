@@ -1,4 +1,4 @@
-/* Generated from design/tokens.json v1.0.0 by design/generate.swift. */
+/* Generated from design/tokens.json v1.1.0 by design/generate.swift. */
 :root {
   --color-accent: #C1FC4C;
   --color-canvas: #080908;
@@ -6,6 +6,7 @@
   --color-mute: #50524B;
   --color-onAccent: #142000;
   --color-panel: #121312;
+  --color-pressed: #26311B;
   --color-read: #BBBDB8;
   --color-secondary: #A5A7A3;
   --color-text: #FCFCF9;
@@ -19,11 +20,14 @@
   --size-hitTarget: 44px;
   --size-inset: 25px;
   --size-marker: 5px;
+  --size-pressEdge: 3px;
   --size-progress: 2px;
   --size-rowPadding: 16px;
   --size-source: 16px;
   --size-title: 27px;
   --motion-detail: 0.29s;
+  --motion-press: 0.07s;
+  --motion-release: 0.14s;
   --motion-rows: 0.21s;
   --motion-selection: 0.17s;
   --motion-undo: 5.1s;

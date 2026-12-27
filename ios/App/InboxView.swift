@@ -11,6 +11,7 @@ struct InboxView: View {
   @State private var searching = false
   @FocusState private var focused: Bool
   @State private var settings = false
+  @State private var openingID: String?
   @State private var undo: Undo?
 
   private struct Undo: Identifiable {
@@ -28,7 +29,7 @@ struct InboxView: View {
     let visible = filter.rows(in: items, dismissed: inbox.dismissedIDs, query: query)
     NavigationStack(path: $inbox.path) {
       VStack(spacing: 0) {
-        QueueHeader(filter: filter, count: visible.count, choosing: choosing) {
+        QueueHeader(filter: filter, count: visible.count, pending: inbox.pending, choosing: choosing) {
           if !choosing { feedback.playSound(.reveal) }
           withAnimation(animation) {
             choosing.toggle()
@@ -60,8 +61,18 @@ struct InboxView: View {
       .navigationDestination(for: String.self) { id in
         DetailView(inbox: inbox, id: id, changeVisibility: changeVisibility)
       }
+      // Ensure even a very fast tap gets a visible frame before the push.
+      // An incoming alert or cancelled task takes precedence over a queued tap.
+      .task(id: openingID) {
+        guard let id = openingID else { return }
+        do { try await Task.sleep(for: .seconds(Metro.Motion.press)) } catch { return }
+        guard !Task.isCancelled, openingID == id, inbox.path.isEmpty else { return }
+        openingID = nil
+        if inbox.items.contains(where: { $0.id == id }) { inbox.path = [id] }
+      }
       .onChange(of: inbox.path) { _, path in
         if !path.isEmpty {
+          openingID = nil
           settings = false
           choosing = false
           focused = false
@@ -143,9 +154,6 @@ struct InboxView: View {
           Label(error, systemImage: "icloud.slash").font(.footnote)
           Button("Retry sync") { Task { await inbox.refresh() } }.disabled(inbox.syncing)
         }.padding(.horizontal, Metro.Size.inset).queueRow()
-      } else if inbox.pending > 0 {
-        Text("\(inbox.pending) pending").font(.footnote).foregroundStyle(Metro.secondary)
-          .padding(.horizontal, Metro.Size.inset).queueRow()
       }
       if case .failed = push.status {
         Button("Alert settings haven’t synced. Open Settings") { settings = true }
@@ -174,12 +182,14 @@ struct InboxView: View {
     let muted = inbox.notifications.mutedSources.contains(row.source)
     let restoring = filter == .dismissed
     return Button {
+      guard openingID == nil, inbox.path.isEmpty else { return }
+      openingID = row.id
       feedback.play(.open)
-      inbox.path = [row.id]
     } label: {
       NotificationRow(item: row, filter: filter, muted: muted)
     }
-    .buttonStyle(.plain).queueRow()
+    .buttonStyle(MetroPressStyle(opening: openingID == row.id || inbox.path.first == row.id))
+    .queueRow()
     .swipeActions(edge: .leading) {
       Button(
         restoring ? "Restore" : "Dismiss",
@@ -237,6 +247,7 @@ struct InboxView: View {
         }
         feedback.play(.restore)
       }.fontWeight(.semibold).frame(minHeight: Metro.Size.hitTarget)
+        .buttonStyle(MetroPressStyle(inset: 8, compact: true)).foregroundStyle(Metro.accent)
     }
     .padding(.horizontal, 18).padding(.vertical, 5).background(Metro.panel)
     .padding(12)

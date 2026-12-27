@@ -1,4 +1,4 @@
-// Generated from design/tokens.json v1.0.0 by design/generate.swift.
+// Generated from design/tokens.json v1.1.0 by design/generate.swift.
 import Foundation
 
 enum CheersDesign {
@@ -9,6 +9,7 @@ enum CheersDesign {
     static let mute: Int = 0x50524B
     static let onAccent: Int = 0x142000
     static let panel: Int = 0x121312
+    static let pressed: Int = 0x26311B
     static let read: Int = 0xBBBDB8
     static let secondary: Int = 0xA5A7A3
     static let text: Int = 0xFCFCF9
@@ -24,6 +25,7 @@ enum CheersDesign {
     static let hitTarget: CGFloat = 44
     static let inset: CGFloat = 25
     static let marker: CGFloat = 5
+    static let pressEdge: CGFloat = 3
     static let progress: CGFloat = 2
     static let rowPadding: CGFloat = 16
     static let source: CGFloat = 16
@@ -31,6 +33,8 @@ enum CheersDesign {
   }
   enum Motion {
     static let detail: Double = 0.29
+    static let press: Double = 0.07
+    static let release: Double = 0.14
     static let rows: Double = 0.21
     static let selection: Double = 0.17
     static let undo: Double = 5.1

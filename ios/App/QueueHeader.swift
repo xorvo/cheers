@@ -3,6 +3,7 @@ import SwiftUI
 struct QueueHeader<More: View>: View {
   let filter: InboxFilter
   let count: Int
+  let pending: Int
   let choosing: Bool
   let toggle: () -> Void
   let clear: () -> Void
@@ -18,8 +19,16 @@ struct QueueHeader<More: View>: View {
           Text(category.uppercased()).font(.caption.weight(.medium)).tracking(1.7)
             .foregroundStyle(Metro.accent)
         }
+        // A read receipt must never insert a row above the item being opened.
+        Spacer(minLength: 0)
+        if pending > 0 {
+          Text("\(pending) pending").font(.system(size: 12)).foregroundStyle(Metro.secondary)
+            .layoutPriority(-1)
+        }
       }
       .frame(maxWidth: .infinity, minHeight: 20, alignment: .leading)
+      .lineLimit(1)
+      .padding(.trailing, Metro.Size.hitTarget)
       .overlay(alignment: .trailing) { more().padding(.trailing, -10) }
 
       HStack(spacing: 4) {
@@ -55,7 +64,7 @@ struct QueueHeader<More: View>: View {
         }
       }
     }
-    .buttonStyle(.plain)
+    .buttonStyle(MetroPressStyle(inset: 4, compact: true))
     .foregroundStyle(Metro.text)
     .padding(.horizontal, Metro.Size.inset).padding(.top, 12).padding(.bottom, 4)
   }
@@ -102,7 +111,9 @@ struct FilterChooser: View {
           .foregroundStyle(active ? Metro.accent : Metro.secondary)
       }.frame(minHeight: 50).contentShape(Rectangle())
     }
-    .buttonStyle(.plain).foregroundStyle(active ? Metro.accent : Metro.text)
+    .buttonStyle(MetroPressStyle(inset: Metro.Size.inset)).foregroundStyle(
+      active ? Metro.accent : Metro.text
+    )
     .accessibilityAddTraits(active ? .isSelected : [])
   }
 }

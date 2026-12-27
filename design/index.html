@@ -43,7 +43,9 @@ figcaption strong, .eyebrow { font-size: 13px; letter-spacing: .12em; font-weigh
 .heading { display: flex; align-items: start; margin: 6px 0 4px; font: 300 var(--size-heading)/var(--size-headingLine) "Helvetica Neue",sans-serif; letter-spacing: -.05em }
 .heading sup { letter-spacing: -.04em; margin: 7px 0 0 7px; font: 400 var(--size-count)/1 "Helvetica Neue",sans-serif; color: var(--color-accent) }
 .heading sup::after { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 0 6px 7px; border: solid currentColor; border-width: 0 1.5px 1.5px 0; transform: rotate(45deg) }
-.row { padding: var(--size-rowPadding) 0; color: var(--color-read); animation: enter var(--motion-rows) ease-out }
+.row { display:block; border:0; text-align:left; font:inherit; position:relative; background:transparent; cursor:pointer; margin-inline: calc(-1 * var(--size-inset)); width:calc(100% + 2 * var(--size-inset)); padding: var(--size-rowPadding) var(--size-inset); color: var(--color-read); animation: enter var(--motion-rows) ease-out; transition: background var(--motion-release), box-shadow var(--motion-release) }
+.row:is(:active,:focus-visible,.pressed) { background:var(--color-pressed); box-shadow:inset var(--size-pressEdge) 0 var(--color-accent); transition:none }
+.row:focus-visible { outline: 1px solid var(--color-accent); outline-offset: -1px }
 .meta { gap: 6px; position: relative; font-size: var(--size-source); font-weight: 500; letter-spacing: -.01em }
 .meta span, time { font-size: var(--size-device); font-weight: 400; color: var(--color-secondary) }
 time { margin-left: auto; font-size: var(--size-caption) }
@@ -55,7 +57,7 @@ time { margin-left: auto; font-size: var(--size-caption) }
 .unread .meta { color: var(--color-accent) }
 .unread .meta::before { content: ""; background: currentColor; width: var(--size-marker); height: var(--size-marker); position: absolute; left: -15px }
 @keyframes enter { from { opacity: 0; transform: translateY(9px) } }
-@media (prefers-reduced-motion:reduce) { .row { animation: none } }
+@media (prefers-reduced-motion:reduce) { .row { animation: none; transition:none } }
 @media (max-width:830px) {
   main { grid-template-columns: minmax(0,1fr); gap: 22px; margin-top: 32px }
   figure { width: min(390px,100%); margin: auto }
@@ -106,11 +108,11 @@ time { margin-left: auto; font-size: var(--size-caption) }
 <script>
 const groups = {
   Color: { accent:'Unread and actions', onAccent:'Text on lime', canvas:'Queue', panel:'Overlay',
-    text:'Primary text', read:'Read messages', secondary:'Device and age', track:'Progress track', dismiss:'Dismiss action', mute:'Mute action' },
+    text:'Primary text', read:'Read messages', secondary:'Device and age', track:'Progress track', pressed:'Pressed row', dismiss:'Dismiss action', mute:'Mute action' },
   Type: { heading:'All', title:'Portraits ready', choice:'Mac mini', count:'9', source:'Likeness', device:'Omarchy', caption:'2m' },
   Layout: { inset:'Content edges', rowPadding:'Above and below each row', headingLine:'Heading height',
-    hitTarget:'Minimum touch target', marker:'Unread square', progress:'Progress height' },
-  Motion: { selection:'Filter change', rows:'Row movement', detail:'Open notification', undo:'Undo availability' }
+    hitTarget:'Minimum touch target', marker:'Unread square', pressEdge:'Pressed edge', progress:'Progress height' },
+  Motion: { selection:'Filter change', press:'Tap confirmation', release:'Press release', rows:'Row movement', detail:'Open notification', undo:'Undo availability' }
 }
 const styles = getComputedStyle(document.documentElement)
 const sounds = document.querySelector('#sounds')
@@ -166,10 +168,16 @@ function queue(scope) {
       const context = scope === 'All' ? '<span>· ' + device + '</span>' : ''
       const progress = source === 'Studio'
       const link = source === 'Likeness' ? '<small aria-label="Link"> ↗</small>' : ''
-      return '<div class="row' + (unread ? ' unread' : '') + '"><div class="meta">' + (unread ? '<span class="sr">Unread</span>' : '') + name + context +
-        '<time>' + age + '</time></div><div class="title">' + message + link + (progress ? '<span>68%</span>' : '') +
-        '</div>' + (progress ? '<div class="progress"></div>' : '') + '</div>'
+      return '<button type="button" title="Preview pressed state" class="row' + (unread ? ' unread' : '') + '"><span class="meta">' + (unread ? '<span class="sr">Unread</span>' : '') + name + context +
+        '<time>' + age + '</time></span><span class="title">' + message + link + (progress ? '<span>68%</span>' : '') +
+        '</span>' + (progress ? '<span class="progress" style="display:block"></span>' : '') + '</button>'
     }).join('')
+}
+document.querySelector('.queue').onclick = event => {
+  const row = event.target.closest('.row')
+  if (!row) return
+  row.classList.add('pressed')
+  setTimeout(() => row.classList.remove('pressed'), 180)
 }
 document.querySelector('#groups').onchange = event => {
   samples(event.target.value)
