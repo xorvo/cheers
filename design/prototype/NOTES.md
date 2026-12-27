@@ -104,4 +104,4 @@ Which piano character fits the gesture? All five use F4, start at press and last
 | D | Tine | Electric piano with a rubber hammer and a rounded pickup sound |
 | E | Digital | A glassy FM attack with a soft chorus |
 
-Decision pending.
+**Approved in round 08 — C, [Felt](rounds/08/C.wav).** For opening a notification, play the 395 ms F4 piano cue at press. The approved recording is identical to round 07 C. This sign-off closes the prototype review.
