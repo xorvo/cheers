@@ -211,8 +211,20 @@ Does the pitch or the key action matter more? Compare A with B at C4, then C wit
 | C | Velvet | Round 14 C, unchanged |
 | D | Crisp F | Pin's short strike and quiet key return at F4 |
 
-Decision pending.
+**Approved in round 15 — A, [Soft C](rounds/15/A.wav).** Play the 194 ms C4 when the active filter changes or clears. Choosing the same filter stays silent.
 
-## Subsequent reviews
+# Read, save and mute
 
-After filter selection, review the shared cue for read, save and mute changes. That completes the six gesture sounds. Incoming alerts retain their own sound settings.
+## Round 16
+
+Which single cue feels right for frequent actions, including reversing a change? Run `rounds/16/render.sh` to rebuild these short, lower-energy variants with the Felt instrument. The detail mock opens silently. Each waveform repeats the most recently used command, starting with Save. Opening another row plays the approved Felt recording.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Pulse | A short, warm F3 drawn from Octave |
+| B | Pearl | Soft C's hammer on A3, damped earlier |
+| C | Tip | A light touch on the C one octave above Soft C |
+| D | Key | A single dry key contact with no string |
+| E | Twin | Muted C4 and F4 sharing a short release |
+
+Decision pending. This is the last of the six gesture reviews. Incoming alerts retain their own sound settings.

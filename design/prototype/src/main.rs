@@ -38,6 +38,7 @@ enum Interaction {
     Undo,
     Reveal,
     Selection,
+    Action,
 }
 #[derive(Deserialize, Serialize)]
 struct Round {

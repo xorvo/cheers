@@ -20,6 +20,7 @@ const dismissing = () => round?.interaction==='dismiss'
 const undoing = () => round?.interaction==='undo'
 const revealing = () => round?.interaction==='reveal'
 const selecting = () => round?.interaction==='selection'
+const actionReview = () => round?.interaction==='action'
 const filterReview = () => revealing() || selecting()
 const swipeEnabled = () => dismissing() || undoing()
 const rowMotion = []
@@ -57,6 +58,7 @@ function update(){
 function stop(){
   sequence++
   if(filterReview()) setChooser(false)
+  $('actions').querySelector('.lit')?.classList.remove('lit')
   resetPreview()
   if(source) {source.stop();source=null}
   document.querySelectorAll('.sounding').forEach(el=>el.classList.remove('sounding'))
@@ -76,7 +78,7 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false,choice}={
   const demo = !reference && round.previewDrawer && !row && !reduced.matches
   const opening = reference && row && !distance
   const pair = !row && $('withReference').checked
-  if((demo || reference) && active) closeDetail(false)
+  if((demo || reference) && active && !actionReview()) closeDetail(false)
   if(!opening)select(id)
   const clip = clips.get(id)
   if (authorized && !closed) $('status').textContent=''
@@ -90,6 +92,13 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false,choice}={
       cue(felt)
       return
     }
+    if(actionReview() && !active){
+      cue(felt)
+      await showDetail($('rows').firstChild,false)
+      if(serial!==sequence || !active)return
+      await wait(480)
+      if(serial!==sequence || !active || document.hidden)return
+    }
     if(selecting() && manualReveal){
       setChooser(true)
       cue(drop)
@@ -100,7 +109,9 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false,choice}={
       if(serial!==sequence || document.hidden) break
       const press = reduced.matches ? 0 : motion('press')
       const target = row || $('rows').firstChild
-      if(undoing()){
+      if(actionReview()){
+        toggleAction()
+      }else if(undoing()){
         if(row || pair){
           const lead = previewDismiss(target,distance)
           cue(octave,lead)
@@ -150,6 +161,7 @@ async function play(id,count=1,{row=null,distance=0,manualReveal=false,choice}={
       await wait(Math.max(220,clip.buffer.duration*1000))
       if(serial!==sequence) return
       clip.el.classList.remove('sounding')
+      if(actionReview())lastAction.classList.remove('lit')
       if(revealing()){
         if(manualReveal)return
         await wait(Math.max(0,850-clip.buffer.duration*1000))
@@ -242,19 +254,24 @@ function previewDetail(press){
     {transform:off}
   ],{delay:press,duration})
 }
-async function showDetail(row){
+async function showDetail(row,focus=true,initial=false){
   active=row
   row.classList.add('lit')
   fillDetail(row)
-  if(!reduced.matches)await wait(motion('press'))
+  if(actionReview()){
+    row.classList.add('read')
+    renderActions()
+  }
+  if(!initial && !reduced.matches)await wait(motion('press'))
   if(active!==row)return
   $('list').inert=true
   $('detail').inert=false
   $('detail').parentElement.classList.add('open')
-  $('back').focus({preventScroll:true})
+  if(focus)$('back').focus({preventScroll:true})
 }
 function closeDetail(focus=true){
   if(!active)return
+  if(actionReview())stop()
   $('detail').parentElement.classList.remove('open')
   $('detail').inert=true
   $('list').inert=false
@@ -455,6 +472,41 @@ function setupFilters(){
     renderFilters()
   })
 }
+// In-memory mock state only. Each sample notification has a distinct source.
+let lastAction
+function renderActions(){
+  const source=queue[active.dataset.index][0]
+  const labels={
+    read:['Mark as read','Mark as unread'],
+    muted:['Mute '+source,'Unmute '+source],
+    saved:['Save','Unsave']
+  }
+  for(const button of $('actions').children){
+    const name=button.dataset.action
+    const enabled=active.classList.contains(name)
+    button.classList.toggle('enabled',enabled)
+    button.querySelector('span').textContent=labels[name][Number(enabled)]
+  }
+}
+function toggleAction(){
+  active.classList.toggle(lastAction.dataset.action)
+  lastAction.classList.add('lit')
+  renderActions()
+}
+function setupActions(){
+  $('actions').hidden=false
+  lastAction=$('actions').querySelector('[data-action=saved]')
+  for(const button of $('actions').children){
+    button.onclick=()=>{
+      lastAction=button
+      play(current)
+    }
+  }
+  const screen=$('detail').parentElement
+  screen.classList.add('initial')
+  showDetail($('rows').firstChild,false,true)
+  requestAnimationFrame(()=>requestAnimationFrame(()=>screen.classList.remove('initial')))
+}
 function mock(){
   queue.forEach(([source,device,time,message],index)=>{
     const el=document.createElement('button')
@@ -467,6 +519,7 @@ function mock(){
   })
   $('back').onclick=()=>closeDetail()
   if(filterReview())return setupFilters()
+  if(actionReview())setupActions()
   updateCount()
   addEventListener('resize',()=>updateCount(cancelUndo?1:0))
 }
@@ -563,6 +616,11 @@ async function init(){
   $('question').textContent=round.prompt
   $('number').textContent=round.id
   context=new (window.AudioContext||window.webkitAudioContext)()
+  if(actionReview()){
+    document.body.classList.add('action')
+    $('scope').textContent='This selects one sound for read, save and mute. Nothing ships from this demo.'
+    document.querySelector('.hint').textContent='Try any command. Waveforms repeat the last command you tapped, starting with Save. Use All to try a different notification.'
+  }
   if(filterReview())document.body.classList.add('reveal')
   if(selecting()){
     document.body.classList.add('selection')
@@ -578,7 +636,7 @@ async function init(){
     $('scope').textContent='This ends the review for revealing filters. Nothing ships from this demo.'
     document.querySelector('.hint').textContent='Tap the heading to open filters. Choosing a device or source is silent. Tap a notification to compare with Felt.'
   }
-  if(swipeEnabled() || filterReview()){
+  if(round.interaction!=='open'){
     felt=await context.decodeAudioData(await (await get('/open.wav')).arrayBuffer())
   }
   if(swipeEnabled()){
@@ -602,7 +660,9 @@ async function init(){
   round.sounds.forEach((s,i)=>track(s,buffers[i]))
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
-  $('instruction').textContent=selecting()
+  $('instruction').textContent=actionReview()
+    ? 'Tap an action. Each sound repeats your last action.'
+    : selecting()
     ? 'Tap All, choose a filter, then tap × to clear it.'
     : revealing()
     ? 'Tap the heading or preview a sound below.'

@@ -88,6 +88,17 @@ sup{font-size:var(--size-count);line-height:1;letter-spacing:-.04em;color:var(--
 #back{font-size:20px;margin-bottom:28px}
 h2{font-size:33px;line-height:1.09;letter-spacing:-.035em;margin:12px 0}
 #body{color:var(--color-read)}
+.action .screen{overflow:clip}
+.action .initial #detail{transition:none}
+.action #detail{overflow-y:auto}
+#actions{margin:24px calc(-1 * var(--pad)) 0}
+#actions button{justify-content:flex-start;gap:13px;width:100%;min-height:54px;padding:0 var(--pad);border-top:1px solid var(--color-track);font-size:19px;transition:background var(--motion-release)}
+#actions svg{width:21px;height:21px;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;fill:none}
+#actions .enabled svg{color:var(--lime)}
+#actions .enabled[data-action=saved] svg{fill:currentColor}
+#actions button:is(:active,.lit){background:var(--color-pressed);box-shadow:inset var(--size-pressEdge) 0 var(--lime);opacity:1;transition:none}
+.action .row.read,.action .row.read .meta{color:var(--color-read)}
+.action .row.read .meta:before{display:none}
 dialog{background:var(--page);color:inherit;padding:32px;width:min(94vw,450px);max-width:none;border:0;max-height:94dvh;overflow:auto}
 dialog::backdrop{background:#08090880}
 .close{position:absolute;right:8px;top:5px;width:44px;font-size:26px}
@@ -118,6 +129,14 @@ textarea{font:inherit;padding:10px;width:100%;background:#fff;border:1px solid #
  #list>.label{display:none}
  .heading{font-size:36px;line-height:40px;margin:0}
  .reveal .screen{height:250px}
+ .action .screen{height:254px}
+ .action #body{display:none}
+ .action #message{font-size:24px;line-height:1.15}
+ .action .play{height:49px}
+ .action .intro{margin-bottom:10px}
+ .action #back{margin-bottom:0}
+ #actions{margin-top:10px}
+ #actions button{min-height:44px;font-size:17px}
  .reveal .caption{top:auto;bottom:7px;right:12px}
  .reveal #selected{background:var(--color-canvas);padding:2px 5px}
  .reveal:has(#toggleFilters[aria-expanded=true]) .caption{display:none}

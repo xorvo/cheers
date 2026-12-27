@@ -1,0 +1,13 @@
+{
+  "id":"16",
+  "interaction":"action",
+  "title":"Read, save, mute",
+  "prompt":"Which cue works across all three actions, even on repeat?",
+  "sounds":[
+    {"id":"A","name":"Pulse"},
+    {"id":"B","name":"Pearl"},
+    {"id":"C","name":"Tip"},
+    {"id":"D","name":"Key"},
+    {"id":"E","name":"Twin"}
+  ]
+}

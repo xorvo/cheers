@@ -50,6 +50,11 @@
       <div id="detail" inert>
         <button id="back">← &nbsp; All</button>
         <div class="meta" id="source"></div><h2 id="message"></h2><p id="body"></p>
+        <div id="actions" hidden>
+          <button data-action="read"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="m3 6 9 7 9-7"/></svg><span></span></button>
+          <button data-action="muted"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3zM10 20q2 3 4 0"/></svg><span></span></button>
+          <button data-action="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18l-7-5-7 5z"/></svg><span></span></button>
+        </div>
       </div>
       <div id="undoBar" hidden><span>Dismissed</span><button id="undo">Undo</button></div>
     </div>
