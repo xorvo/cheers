@@ -276,6 +276,34 @@ struct PushSettings: Codable, Equatable {
   var privatePreview = true
   var sourceSounds: [String: PushSound] = [:]
   var mutedDevices: [String] = []
+  var mutedSources: [String] = []
+}
+
+extension PushSettings {
+  init(from decoder: Decoder) throws {
+    let values = try decoder.container(keyedBy: CodingKeys.self)
+    mode = try values.decode(PushMode.self, forKey: .mode)
+    sound = try values.decode(PushSound.self, forKey: .sound)
+    privatePreview = try values.decode(Bool.self, forKey: .privatePreview)
+    sourceSounds = try values.decode([String: PushSound].self, forKey: .sourceSounds)
+    mutedDevices = try values.decode([String].self, forKey: .mutedDevices)
+    mutedSources = try values.decodeIfPresent([String].self, forKey: .mutedSources) ?? []
+  }
+
+  func encode(to encoder: Encoder) throws {
+    var values = encoder.container(keyedBy: CodingKeys.self)
+    try values.encode(mode, forKey: .mode)
+    try values.encode(sound, forKey: .sound)
+    try values.encode(privatePreview, forKey: .privatePreview)
+    try values.encode(sourceSounds, forKey: .sourceSounds)
+    try values.encode(mutedDevices, forKey: .mutedDevices)
+    // Servers predating source mutes reject unknown fields.
+    if !mutedSources.isEmpty { try values.encode(mutedSources, forKey: .mutedSources) }
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case mode, sound, privatePreview, sourceSounds, mutedDevices, mutedSources
+  }
 }
 
 extension SharedAPI {

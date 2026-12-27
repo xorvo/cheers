@@ -625,13 +625,20 @@ fn push_registration_is_authenticated_and_optional() {
     s.request("/v1/push", "wrong", Some(&raw), 401);
     s.request("/v1/push", &s.first, None, 404);
     s.request("/v1/push", &s.first, Some("{}"), 400);
-    s.request("/v1/push", &s.first, Some(&"x".repeat(65537)), 413);
+    s.request("/v1/push", &s.first, Some(&"x".repeat(128 * 1024 + 1)), 413);
     assert_eq!(
         s.request("/v1/push", &s.first, Some(&raw), 200),
         json!({"ok":true})
     );
     registration["settings"]["mode"] = "all".into();
     registration["deviceToken"] = "ab".repeat(32).into();
+    // A full list of 128-byte source names can appear in both settings.
+    for i in 0..256 {
+        let name = format!("{i:0128}");
+        registration["settings"]["sourceSounds"][&name] = "Clink".into();
+    }
+    registration["settings"]["mutedSources"] =
+        json!((0..256).map(|i| format!("{i:0128}")).collect::<Vec<_>>());
     // No provider credentials were configured on this server.
     s.request("/v1/push", &s.first, Some(&registration.to_string()), 503);
     s.submit(&s.first, &[put()], 200);

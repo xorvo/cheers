@@ -69,7 +69,12 @@ async fn dispatch(
             None
         }
         (&Method::POST, path @ ("/v1/changes" | "/v1/push")) => {
-            let limit = if path == "/v1/push" { 64 * 1024 } else { LIMIT };
+            // Leave room for the device list, source sound overrides and source mutes.
+            let limit = if path == "/v1/push" {
+                128 * 1024
+            } else {
+                LIMIT
+            };
             let size = parts
                 .headers
                 .get(header::CONTENT_LENGTH)

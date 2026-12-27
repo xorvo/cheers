@@ -16,13 +16,15 @@ Expired, unknown or previously used invitations and device tokens receive HTTP 4
 
 ## iPhone alert preferences
 
-An authenticated `POST /v1/push` replaces the calling device’s settings. Send a JSON body up to 64 KiB with a Content-Length header.
+An authenticated `POST /v1/push` replaces the calling device’s settings. Send a JSON body up to 128 KiB with a Content-Length header.
 
 ```json
-{"deviceToken":"APNS_TOKEN_IN_LOWERCASE_HEX","settings":{"mode":"attention","sound":"silent","privatePreview":true,"sourceSounds":{"CI":"Clink"},"mutedDevices":[]}}
+{"deviceToken":"APNS_TOKEN_IN_LOWERCASE_HEX","settings":{"mode":"attention","sound":"silent","privatePreview":true,"sourceSounds":{"CI":"Clink"},"mutedDevices":[],"mutedSources":["Background jobs"]}}
 ```
 
 Modes are `off`, `attention` and `all`. Omit the APNs token for `off`. The server deletes that device’s registration and pending alerts. A new pairing using an existing APNs token replaces the previous registration. Success returns `{"ok":true}`. A server with no provider configured returns 503 for opt-in and still accepts opt-out.
+
+The optional `mutedSources` list suppresses alerts for exact source names on this phone, including attention alerts. It leaves the shared items and sound choices intact. Omit the field when empty for compatibility with older servers. Each device list, source mute list and source sound map accepts up to 256 entries.
 
 Sounds are `silent`, `default`, `Bloom`, `Clink`, `Drift`, `Failure`, `Knock`, `Pebble`, `Pop` or `Success`. Source names match exactly. Muted devices are sending device UUIDs. Every new push carries the exact case-sensitive UUID in a top-level `itemID` alongside `aps`. The phone resolves it against the paired inbox. Set `privatePreview` to true for a fixed generic alert with just that ID and an optional sound. Full previews send up to 120 characters of title and 440 of message. The subtitle combines source (80), device name (100), progress percentage and item subtitle (120), skipping empty or duplicate fields. The server never includes the attached `url` field in the push. URLs written into preview text may still reach Apple.
 

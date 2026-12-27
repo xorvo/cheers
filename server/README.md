@@ -122,6 +122,8 @@ Environment=CHEERS_APNS_TEAM_ID=TEAM_ID
 
 Restart the service and check its journal for `Cheers APNs provider enabled`. Allow outbound HTTP/2 over TLS to `api.push.apple.com` on port 443. No inbound public port is needed. Enable alerts separately in [iPhone settings](../ios/README.md#notifications).
 
+Upgrade the server before muting sources on an iPhone. Older servers reject the new `mutedSources` setting and keep the previous alert rules. A mute suppresses alerts from that exact, case-sensitive source across all sending devices for just that phone, including attention alerts. Messages still sync. Unmuting restores the source’s previous sound.
+
 The server stores each participating phone’s APNs token, preferences and pending alerts in the private SQLite database. Protect backups accordingly. Revoking a paired device also removes its subscription and queued alerts. Delivery is best effort. The server retries transient failures up to six total attempts within 15 minutes and keeps at most 512 queued alerts. Apple is asked to discard alerts it cannot deliver immediately. The shared inbox remains the record of messages.
 
 ## Optional Docker deployment

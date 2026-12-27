@@ -29,6 +29,9 @@ struct Settings {
     private_preview: bool,
     source_sounds: BTreeMap<String, String>,
     muted_devices: BTreeSet<String>,
+    // Keep older registrations byte-identical when a phone has no source mutes.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    muted_sources: BTreeSet<String>,
 }
 
 #[derive(Deserialize, Serialize, PartialEq)]
@@ -46,6 +49,7 @@ pub fn configure(db: &Connection, device: &str, raw: &[u8], enabled: bool) -> Re
     } = serde_json::from_slice(raw).map_err(|_| Failure::Invalid)?;
     if settings.source_sounds.len() > 256
         || settings.muted_devices.len() > 256
+        || settings.muted_sources.len() > 256
         || !SOUNDS.contains(&settings.sound.as_str())
         || settings
             .source_sounds
@@ -171,6 +175,7 @@ pub fn enqueue(db: &Connection, origin: &str, device_name: &str, item: &Item<'_>
             continue;
         };
         if settings.muted_devices.contains(origin)
+            || settings.muted_sources.contains(item.source)
             || settings.mode == Mode::Off
             || (settings.mode == Mode::Attention && !item.attention)
         {
@@ -476,6 +481,56 @@ mod tests {
     }
 
     #[test]
+    fn source_mutes_only_suppress_alerts_for_the_subscribing_phone() {
+        let mut s = Inbox::new();
+        let mut reg = registration();
+        reg["settings"]["mode"] = "attention".into();
+        reg["settings"]["sourceSounds"] = json!({"CI":"Clink"});
+        reg["settings"]["mutedSources"] = json!(["CI"]);
+        s.register(&reg);
+
+        let mut alert = put();
+        alert["item"]["attention"] = true.into();
+        s.submit(&[alert]);
+        s.empty();
+        let snapshot = store::transact(&mut s.db, &s.phone, Request::Snapshot(None))
+            .unwrap()
+            .unwrap();
+        assert_eq!(snapshot["items"][0]["source"], "CI");
+
+        let mut other = put();
+        other["item"]["attention"] = true.into();
+        other["item"]["source"] = "ci".into();
+        s.submit(std::slice::from_ref(&other));
+        assert_eq!(s.take()["itemID"], other["item"]["id"]);
+
+        let first = s.phone;
+        s.phone = store::digest(store::add_device(&s.db, "Second phone").unwrap());
+        let mut second = registration();
+        second["deviceToken"] = "cd".repeat(32).into();
+        s.register(&second);
+        let mut alert = put();
+        alert["item"]["attention"] = true.into();
+        s.submit(&[alert]);
+        second["settings"]["mutedSources"] = json!([]);
+        s.register(&second); // Empty and absent are equivalent, preserving queued jobs.
+        let job = next(&mut s.db).unwrap().unwrap();
+        assert_eq!(job.token, "cd".repeat(32));
+        finish(&mut s.db, &job, Outcome::Sent).unwrap();
+        s.empty();
+
+        second["settings"]["mode"] = "off".into();
+        s.register(&second);
+        s.phone = first;
+        reg["settings"]["mutedSources"] = json!([]);
+        s.register(&reg);
+        let mut alert = put();
+        alert["item"]["attention"] = true.into();
+        s.submit(&[alert]);
+        assert_eq!(s.take()["aps"]["sound"], "Clink.aiff");
+    }
+
+    #[test]
     fn changing_privacy_repairing_revoking_and_disabling_cancel_alerts() {
         let mut s = Inbox::new();
         let mut reg = registration();
@@ -535,6 +590,11 @@ mod tests {
             ("sourceSounds", json!({"CI":"oops"})),
             ("mode", json!("always")),
             ("mutedDevices", json!(["bad"])),
+            ("mutedSources", json!([1])),
+            (
+                "mutedSources",
+                json!((0..257).map(|n| n.to_string()).collect::<Vec<_>>()),
+            ),
             ("unknown", json!(0)),
         ] {
             let mut r = reg.clone();
