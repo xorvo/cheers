@@ -1,0 +1,13 @@
+{
+  "id":"08",
+  "title":"Open a notification",
+  "prompt":"Which piano feels best at F4?",
+  "previewDrawer":true,
+  "sounds":[
+    {"id":"A","name":"Upright","atPress":true},
+    {"id":"B","name":"Grand","atPress":true},
+    {"id":"C","name":"Felt","atPress":true},
+    {"id":"D","name":"Tine","atPress":true},
+    {"id":"E","name":"Digital","atPress":true}
+  ]
+}

@@ -90,4 +90,18 @@ Which pitch suits the same soft piano gesture? Run `rounds/07/render.sh` to reus
 | D | A4 | 440 Hz |
 | E | D5 | 587.330 Hz |
 
+Revision requested. Keep F4 as the pitch reference while exploring other piano sounds.
+
+## Round 08
+
+Which piano character fits the gesture? All five use F4, start at press and last 395 ms. Run `swift render.swift` inside rounds/08. C is the original round 07 C file. The other four use new synthesized models with similar signal levels.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Upright | Close pair of strings, a short damped note and audible key return |
+| B | Grand | Brighter triple unison with longer soundboard reflections |
+| C | Felt | Unchanged F4 reference from round 07 |
+| D | Tine | Electric piano with a rubber hammer and a rounded pickup sound |
+| E | Digital | A glassy FM attack with a soft chorus |
+
 Decision pending.
