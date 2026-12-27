@@ -35,11 +35,11 @@ struct NotificationRow: View {
           .layoutPriority(-1)
         }
         if item.attention && !item.read {
-          Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
+          SoftIcon(.softAttention, size: 17).foregroundStyle(.orange)
             .accessibilityLabel("Needs attention")
         }
-        if item.pinned { Image(systemName: "bookmark.fill").accessibilityLabel("Saved") }
-        if muted { Image(systemName: "bell.slash").accessibilityLabel("Source muted") }
+        if item.pinned { SoftIcon(.softSave, size: 16).accessibilityLabel("Saved") }
+        if muted { SoftIcon(.softMute, size: 17).accessibilityLabel("Source muted") }
         Spacer(minLength: 0)
         TimelineView(.periodic(from: .now, by: 60)) { context in
           Text(Self.age(item.date, at: context.date)).monospacedDigit()
@@ -58,7 +58,7 @@ struct NotificationRow: View {
           .tracking(-0.65).lineLimit(2).multilineTextAlignment(.leading)
           .foregroundStyle(item.read ? Metro.read : Metro.text)
         if hasLink {
-          Image(systemName: "arrow.up.right").font(.title3.weight(.light))
+          SoftIcon(.softLink, size: 21)
             .foregroundStyle(Metro.accent).accessibilityLabel("Link available")
         }
         Spacer(minLength: 0)

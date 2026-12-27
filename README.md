@@ -1,4 +1,4 @@
-# Cheers 🥂
+# Cheers
 
 Send a notification from a shell, build script or coding agent. Keep it on one computer or pair your devices with a private Inbox. You can start a job on Linux, open the result on iPhone and see it marked as read on your Mac.
 

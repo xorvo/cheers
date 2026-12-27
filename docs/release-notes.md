@@ -1,9 +1,9 @@
-Cheers now shares a private inbox across macOS, Linux and iPhone. Pair your own devices with a self-hosted Rust server. Reading, saving and clearing items syncs across devices. Local history stays local until you pair, and remote alerts start silent.
+Cheers 3.2.0 brings **Cue**, the lime C with a square in its opening, to Mac and Linux. The **Soft** outline icons carry the same actions across the Mac and iPhone inboxes.
 
-- **macOS** adds shared history, device filters, offline edits and explicit web links. Existing `--open` actions stay local.
-- **Linux** gets a native CLI for desktop and headless senders. Use `--link` to attach a web address. A standalone URL at the end of a multiline message becomes an attachment automatically.
-- **Server** runs on x86-64 or ARM64, including a Raspberry Pi with a 64-bit OS. SQLite stores the queue. Each device gets a revocable credential. iPhone pairing supports single-use QR codes.
-- **iPhone** remains in internal TestFlight. Optional pushes support private previews, per-source sounds and opening the matching notification.
+- **Mac** · The menu bar shows a C when caught up. A square appears for unread items. An exclamation point takes priority when an item needs attention. Quit the old menu helper before upgrading and run `cheers inbox` to reopen it.
+- **Linux and Omarchy** · Desktop banners pass the new icon to `notify-send`. The client still installs as one binary. Headless use and Waybar settings are unchanged.
+- **Server** · Upgrade the server to honor per-source push mutes from the redesigned iPhone app. Existing registrations continue to work. Restart the server after replacing the binary.
+- **iPhone** · The separate internal TestFlight build includes Cue, Soft, the filterable queue, local dismissal and undo, and the new gesture sounds and haptics.
 
 ### macOS 13 or newer
 
@@ -16,10 +16,10 @@ brew install xorvo/tap/cheers
 
 ```sh
 # Client
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.1.0/install.sh | sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.2.0/install.sh | sh
 
 # Server
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.1.0/install.sh | sh -s -- server
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.2.0/install.sh | sh -s -- server
 ```
 
-The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.1.0/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.1.0/linux/README.md). If you used the shared inbox preview, upgrade the server and all Linux clients before sending links.
+The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.2.0/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.2.0/linux/README.md).

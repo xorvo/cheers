@@ -73,6 +73,19 @@ final class InboxTests: XCTestCase {
     XCTAssertThrowsError(try Click.run(["/usr/bin/false"]))
   }
 
+  @MainActor func testCueStatusTemplates() throws {
+    for (unread, attention, name) in [
+      (false, false, "idle"), (true, false, "unread"),
+      (true, true, "attention"), (false, true, "attention"),
+    ] {
+      let image = MenuController.glyph(unread: unread, attention: attention)
+      XCTAssertTrue(image === IconArtwork.template("status-" + name))
+      XCTAssertTrue(image.isTemplate)
+      XCTAssertEqual(image.size, NSSize(width: attention ? 26 : 19, height: 19))
+    }
+    XCTAssertTrue(try XCTUnwrap(IconArtwork.template("soft/search")).isTemplate)
+  }
+
   @MainActor func testMenu() throws {
     _ = NSApplication.shared
     let model = InboxModel()

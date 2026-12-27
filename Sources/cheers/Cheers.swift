@@ -4,7 +4,7 @@ import Foundation
 struct Cheers: ParsableCommand {
     static let configuration = CommandConfiguration(
         commandName: "cheers",
-        abstract: "A delightful macOS notification tool 🥂",
+        abstract: "Send notifications and manage the Cheers inbox",
         discussion: """
             Send native macOS notifications from the command line: clickable banners,
             action buttons, reply fields, progress updates, and command wrappers.

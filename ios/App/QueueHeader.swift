@@ -56,7 +56,7 @@ struct QueueHeader<More: View>: View {
         Spacer(minLength: 0)
         if filter != .all {
           Button(action: clear) {
-            Image(systemName: "xmark.circle").font(.system(size: 27, weight: .light))
+            SoftIcon(.softClose, size: 27)
               .foregroundStyle(Metro.accent)
               .frame(width: Metro.Size.hitTarget, height: Metro.Size.hitTarget)
           }
@@ -105,7 +105,7 @@ struct FilterChooser: View {
         Text(title ?? choice.id.title)
           .font(.custom("HelveticaNeue", size: Metro.Size.choice, relativeTo: .title2))
           .tracking(-0.55).multilineTextAlignment(.leading)
-        if active { Image(systemName: "checkmark").font(.body) }
+        if active { SoftIcon(.softDone, size: 20) }
         Spacer()
         Text(choice.count.formatted()).font(.callout).monospacedDigit()
           .foregroundStyle(active ? Metro.accent : Metro.secondary)

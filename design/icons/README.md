@@ -2,7 +2,7 @@
 
 Use **Cue** for the Cheers identity and **Soft** for interface icons. The approved Soft family contains 16 outline icons.
 
-Open the [visual reference](index.html) offline to compare sizes and backgrounds. The [approved SVGs](approved/) are the source for new work. The native apps still use earlier artwork. See the [platform integration guide](../../docs/icon-update.md) for where to make changes.
+Open the [visual reference](index.html) offline to compare sizes and backgrounds. The [approved SVGs](approved/) are the source for new work. See the [platform integration guide](../../docs/icon-update.md) for how to regenerate app icons and map new symbols.
 
 ## Cue
 

@@ -5,10 +5,11 @@ mod web_link;
 
 use anyhow::{Result, bail, ensure};
 use clap::{Args, Parser, Subcommand};
-use std::env;
 use std::io::{self, IsTerminal, Read};
+use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
+use std::{env, fs};
 use wait_timeout::ChildExt;
 
 use api::Credentials;
@@ -137,9 +138,44 @@ struct Filter {
     unread: bool,
 }
 
+// notify-send needs a persistent absolute path. Keep the single-binary install
+// and never store notification contents here, even for --no-history.
+fn banner_icon() -> Option<PathBuf> {
+    let cache = env::var_os("XDG_CACHE_HOME")
+        .map(PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .or_else(|| Some(PathBuf::from(env::var_os("HOME")?).join(".cache")))?;
+    let dir = cache.join("cheers");
+    let path = dir.join("cue-v1.png");
+    if !path.is_absolute() {
+        return None;
+    }
+    let png = include_bytes!("../cue.png");
+    if !path.is_file() {
+        fs::create_dir_all(&dir).ok()?;
+        let temp = dir.join(uuid::Uuid::new_v4().to_string());
+        let mut file = fs::File::create_new(&temp).ok()?;
+        use std::io::Write;
+        if file
+            .write_all(png)
+            .and_then(|_| fs::rename(&temp, &path))
+            .is_err()
+        {
+            let _ = fs::remove_file(temp);
+            return None;
+        }
+    }
+    Some(path)
+}
+
 fn banner(message: &Send) -> Result<()> {
-    let mut child = Command::new("notify-send")
-        .args(["-a", "Cheers", "--", &message.title, &message.message])
+    let mut command = Command::new("notify-send");
+    command.args(["-a", "Cheers"]);
+    if let Some(icon) = banner_icon() {
+        command.arg("-i").arg(icon);
+    }
+    let mut child = command
+        .args(["--", &message.title, &message.message])
         .stdin(Stdio::null())
         .spawn()?;
     let Some(status) = child.wait_timeout(Duration::from_secs(5))? else {

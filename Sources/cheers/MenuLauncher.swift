@@ -147,45 +147,11 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     status.button?.image = Self.glyph(unread: count > 0, attention: attention > 0)
   }
 
-  // A pair of tilted flutes. Keep the status mark legible when macOS tints the whole icon.
   static func glyph(unread: Bool, attention: Bool) -> NSImage {
-    let image = NSImage(size: NSSize(width: unread ? 26 : 20, height: 19), flipped: false) { _ in
-      NSColor.black.set()
-      for sign: CGFloat in [-1, 1] {
-        NSGraphicsContext.saveGraphicsState()
-        let transform = NSAffineTransform()
-        transform.translateX(by: 10 + sign * 4.0, yBy: 9)
-        transform.rotate(byDegrees: sign * 18)
-        transform.concat()
-        let path = NSBezierPath()
-        path.move(to: NSPoint(x: -2.35, y: 6))
-        path.line(to: NSPoint(x: 2.35, y: 6))
-        path.line(to: NSPoint(x: 2.15, y: 0))
-        path.curve(
-          to: NSPoint(x: -2.15, y: 0), controlPoint1: NSPoint(x: 2, y: -3.6),
-          controlPoint2: NSPoint(x: -2, y: -3.6))
-        path.close()
-        path.move(to: NSPoint(x: 0, y: -2.7))
-        path.line(to: NSPoint(x: 0, y: -7))
-        path.move(to: NSPoint(x: -2, y: -7))
-        path.line(to: NSPoint(x: 2, y: -7))
-        path.lineWidth = 1.45
-        path.lineJoinStyle = .round
-        path.lineCapStyle = .round
-        path.stroke()
-        NSGraphicsContext.restoreGraphicsState()
-      }
-      if attention {
-        NSBezierPath(
-          roundedRect: NSRect(x: 20, y: 8, width: 2.7, height: 9), xRadius: 1.35, yRadius: 1.35
-        ).fill()
-        NSBezierPath(ovalIn: NSRect(x: 19.85, y: 3, width: 3, height: 3)).fill()
-      } else if unread {
-        NSBezierPath(ovalIn: NSRect(x: 19, y: 11, width: 5, height: 5)).fill()
-      }
-      return true
-    }
-    image.isTemplate = true
-    return image
+    let state = attention ? "attention" : unread ? "unread" : "idle"
+    return IconArtwork.template("status-" + state)
+      ?? NSImage(
+        systemSymbolName: attention ? "exclamationmark.circle" : unread ? "envelope.badge" : "tray",
+        accessibilityDescription: "Cheers")!
   }
 }

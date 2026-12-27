@@ -4,8 +4,8 @@ import SwiftUI
 private let accent = Color(
   nsColor: NSColor(name: nil) { appearance in
     appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-      ? NSColor(srgbRed: 0.68, green: 0.66, blue: 1, alpha: 1)
-      : NSColor(srgbRed: 0.31, green: 0.27, blue: 0.78, alpha: 1)
+      ? NSColor(srgbRed: 193 / 255, green: 252 / 255, blue: 76 / 255, alpha: 1)
+      : NSColor(srgbRed: 0.20, green: 0.38, blue: 0.04, alpha: 1)
   })
 private let ember = Color.orange
 private let appArtwork = Bundle.main.url(forResource: "Cheers", withExtension: "icns").flatMap(
@@ -85,7 +85,7 @@ struct InboxView: View {
       Spacer()
       if model.connected != nil && !model.demo {
         icon(
-          model.syncFailure == nil ? "icloud" : "exclamationmark.icloud",
+          model.syncFailure == nil ? "arrow.triangle.2.circlepath" : "exclamationmark.icloud",
           model.syncStatus + " · Sync now"
         ) { model.syncNow() }
         .disabled(model.syncing)
@@ -141,14 +141,14 @@ struct InboxView: View {
         Button {
           model.device = nil
         } label: {
-          Label(device.name, systemImage: "xmark.circle.fill").lineLimit(1)
+          Label { Text(device.name) } icon: { IconArtwork.image("xmark", size: 15) }.lineLimit(1)
         }.buttonStyle(.plain)
       }
       if let source = model.source {
         Button {
           model.source = nil
         } label: {
-          Label(source, systemImage: "xmark.circle.fill")
+          Label { Text(source) } icon: { IconArtwork.image("xmark", size: 15) }
         }.buttonStyle(.plain)
       }
       HStack(spacing: 3) {
@@ -190,9 +190,7 @@ struct InboxView: View {
   }
   private var empty: some View {
     VStack(spacing: 10) {
-      Image(systemName: model.filter == .saved ? "bookmark" : "checkmark.circle").font(
-        .system(size: 34, weight: .light)
-      ).foregroundStyle(accent)
+      IconArtwork.image(model.filter == .saved ? "bookmark" : "checkmark", size: 34).foregroundStyle(accent)
       Text(
         !model.search.isEmpty
           ? "No results" : model.filter == .saved ? "No saved items" : "You’re all caught up"
@@ -212,7 +210,7 @@ struct InboxView: View {
       Button {
         model.edit { $0.read = true }
       } label: {
-        Label("Mark all read", systemImage: "checkmark.circle")
+        Label { Text("Mark all read") } icon: { IconArtwork.image("envelope.open", size: 16) }
       }
       .disabled(count == 0)
       Spacer()
@@ -236,7 +234,7 @@ struct InboxView: View {
 
 private func icon(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
   Button(action: action) {
-    Image(systemName: symbol).font(.system(size: 14)).frame(width: 22, height: 24).contentShape(
+    IconArtwork.image(symbol, size: 16).frame(width: 22, height: 24).contentShape(
       Rectangle())
   }
   .buttonStyle(.plain).help(name).accessibilityLabel(name)
@@ -255,12 +253,12 @@ private struct InboxRow: View {
     return item.source == "aw" ? accent : .blue
   }
   private var symbol: String {
-    if item.needsAttention { return "exclamationmark.bubble.fill" }
+    if item.needsAttention { return "exclamationmark.circle" }
     if item.progress != nil { return "hammer.fill" }
     if item.subtitle?.lowercased() == "pdf" { return "doc.richtext.fill" }
     if item.preview != nil { return "photo.fill" }
     if item.source == "aw" { return "terminal.fill" }
-    if item.url != nil { return "link" }
+    if item.url != nil { return "arrow.up.right" }
     return "bell.fill"
   }
   var body: some View {
@@ -271,19 +269,19 @@ private struct InboxRow: View {
         HStack(alignment: .top, spacing: 10) {
           ZStack {
             RoundedRectangle(cornerRadius: 11).fill(color.opacity(0.12))
-            Image(systemName: symbol).font(.system(size: 16, weight: .medium)).foregroundStyle(
+            IconArtwork.image(symbol, size: 20).foregroundStyle(
               color)
           }.frame(width: 36, height: 36)
           VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 5) {
               if !item.read {
-                Circle().fill(item.needsAttention ? ember : .blue).frame(width: 6, height: 6)
+                Rectangle().fill(item.needsAttention ? ember : accent).frame(width: 6, height: 6)
                   .accessibilityLabel("Unread")
               }
               Text(item.title).font(.system(size: 13, weight: item.read ? .medium : .semibold))
                 .lineLimit(1)
               if item.pinned {
-                Image(systemName: "bookmark.fill").font(.caption2).foregroundStyle(accent)
+                IconArtwork.image("bookmark", size: 14).accessibilityLabel("Saved").foregroundStyle(accent)
               }
               Spacer(minLength: 3)
               TimelineView(.periodic(from: .now, by: 60)) { tick in
@@ -319,7 +317,7 @@ private struct InboxRow: View {
             if let name = item.actionName {
               HStack(spacing: 4) {
                 Text(name)
-                Image(systemName: "arrow.up.right").font(.system(size: 9, weight: .semibold))
+                IconArtwork.image("arrow.up.right", size: 13)
               }.font(.system(size: 11, weight: .semibold)).foregroundStyle(
                 item.needsAttention ? .primary : color
               ).padding(.top, 1)

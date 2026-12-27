@@ -31,12 +31,17 @@ struct ConnectionView: View {
         GestureSettings()
         if let pairing = inbox.pairing {
           Section("Connection") {
-            LabeledContent("Device", value: pairing.device.name)
+            LabeledContent {
+              Text(pairing.device.name)
+            } label: {
+              Label("Device", image: .softPaired)
+            }
             LabeledContent("Server", value: pairing.connection.endpoint)
             if let time = inbox.lastSync { LabeledContent("Last sync", value: time.formatted()) }
             LabeledContent("Pending changes", value: String(inbox.pending))
             if let error = inbox.error { Text(error).foregroundStyle(.red) }
-            Button("Sync now") { Task { await inbox.refresh() } }.disabled(inbox.syncing)
+            Button("Sync now", image: .softSync) { Task { await inbox.refresh() } }.disabled(
+              inbox.syncing)
           }
         }
         Section {

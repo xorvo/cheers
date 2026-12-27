@@ -32,6 +32,9 @@ build:
 	@plutil -replace CFBundleIdentifier -string "$(BUNDLE_ID)" "$(CONTENTS)/Info.plist"
 	@plutil -replace CFBundleDisplayName -string "$(DISPLAY_NAME)" "$(CONTENTS)/Info.plist"
 	@if [ -f Cheers.icns ]; then cp Cheers.icns $(CONTENTS)/Resources/; fi
+	@mkdir -p $(CONTENTS)/Resources/Icons
+	@cp -R design/icons/approved/soft $(CONTENTS)/Resources/Icons/
+	@cp design/icons/approved/status-*.svg $(CONTENTS)/Resources/Icons/
 	@cp Sounds/*.aiff $(CONTENTS)/Resources/
 	@mkdir -p "$(HELPER)/MacOS" "$(HELPER)/Resources"
 	@cp $(CONTENTS)/MacOS/cheers "$(HELPER)/MacOS/cheers"

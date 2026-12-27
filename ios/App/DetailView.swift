@@ -18,7 +18,7 @@ struct DetailView: View {
             Text([row.source, row.deviceName].compactMap { $0 }.joined(separator: " · "))
               .font(.callout.weight(.medium)).foregroundStyle(Metro.accent)
             if row.attention {
-              Label("Flagged for attention", systemImage: "exclamationmark.circle.fill")
+              Label("Flagged for attention", image: .softAttention)
                 .font(.subheadline.weight(.semibold)).foregroundStyle(.orange)
             }
             VStack(alignment: .leading, spacing: 12) {
@@ -55,8 +55,11 @@ struct DetailView: View {
         ProgressView("Loading notification…")
       } else {
         ContentUnavailableView {
-          Label(
-            "Notification unavailable", systemImage: inbox.error == nil ? "tray" : "icloud.slash")
+          Label {
+            Text("Notification unavailable")
+          } icon: {
+            if inbox.error == nil { Image(.softInbox) } else { Image(systemName: "icloud.slash") }
+          }
         } description: {
           Text(inbox.error ?? "This notification may have been removed or replaced.")
         } actions: {
@@ -74,25 +77,32 @@ struct DetailView: View {
     let hidden = inbox.dismissedIDs.contains(id)
     let muted = inbox.notifications.mutedSources.contains(row.source)
     return VStack(alignment: .leading, spacing: 0) {
-      action(hidden ? "Restore" : "Dismiss", icon: hidden ? "arrow.uturn.backward" : "checkmark") {
+      action(hidden ? "Restore" : "Dismiss", icon: Image(hidden ? .softRestore : .softDismiss)) {
         changeVisibility(id, !hidden)
         if inbox.dismissedIDs.contains(id) != hidden { dismiss() }
       }
       action(
-        row.read ? "Mark as unread" : "Mark as read", icon: row.read ? "envelope" : "envelope.open"
+        row.read ? "Mark as unread" : "Mark as read",
+        icon: Image(row.read ? .softUnread : .softRead)
       ) {
         feedback.play(.action)
         inbox.edit(SharedChange(kind: "patch", id: id, read: !row.read))
       }
-      action((muted ? "Unmute " : "Mute ") + row.source, icon: muted ? "bell" : "bell.slash") {
+      action(
+        (muted ? "Unmute " : "Mute ") + row.source,
+        icon: muted ? Image(systemName: "bell") : Image(.softMute)
+      ) {
         push.toggleMute(row.source)
         feedback.play(.action)
       }.disabled(!inbox.notifications.canToggleMute(row.source))
-      action(row.pinned ? "Unsave" : "Save", icon: row.pinned ? "bookmark.slash" : "bookmark") {
+      action(
+        row.pinned ? "Unsave" : "Save",
+        icon: row.pinned ? Image(systemName: "bookmark.slash") : Image(.softSave)
+      ) {
         feedback.play(.action)
         inbox.edit(SharedChange(kind: "patch", id: id, pinned: !row.pinned))
       }
-      action("Delete everywhere", icon: "trash") { confirm = true }
+      action("Delete everywhere", icon: Image(systemName: "trash")) { confirm = true }
         .foregroundStyle(.red)
         .confirmationDialog(
           "Delete this notification on all devices?", isPresented: $confirm,
@@ -106,11 +116,15 @@ struct DetailView: View {
     }
   }
 
-  private func action(_ title: String, icon: String, perform: @escaping () -> Void) -> some View {
+  private func action(_ title: String, icon: Image, perform: @escaping () -> Void) -> some View {
     VStack(spacing: 0) {
       Divider()
       Button(action: perform) {
-        Label(title, systemImage: icon).multilineTextAlignment(.leading)
+        Label {
+          Text(title)
+        } icon: {
+          icon
+        }.multilineTextAlignment(.leading)
           .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
           .contentShape(Rectangle())
       }.buttonStyle(MetroPressStyle(inset: Metro.Size.inset))
@@ -129,7 +143,7 @@ private struct WebLinkRow: View {
         openURL(url) { accepted in failed = !accepted }
       } label: {
         VStack(alignment: .leading, spacing: 6) {
-          Label("Open in Browser", systemImage: "arrow.up.right.square").font(.headline)
+          Label("Open in Browser", image: .softLink).font(.headline)
           Text(url.absoluteString).font(.footnote).foregroundStyle(Metro.secondary)
             .multilineTextAlignment(.leading)
         }.frame(maxWidth: .infinity, alignment: .leading)
@@ -140,8 +154,7 @@ private struct WebLinkRow: View {
         copyID = UUID()
         UIAccessibility.post(notification: .announcement, argument: "Link copied")
       } label: {
-        Image(systemName: copyID == nil ? "doc.on.doc" : "checkmark.circle.fill")
-          .contentTransition(.symbolEffect(.replace))
+        SoftIcon(copyID == nil ? .softCopy : .softDone, size: 22)
           .frame(width: Metro.Size.hitTarget, height: Metro.Size.hitTarget)
       }
       .accessibilityLabel(copyID == nil ? "Copy Link" : "Link copied")

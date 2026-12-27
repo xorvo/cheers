@@ -61,8 +61,9 @@ sounds:
 play-sounds:
     @for f in Sounds/*.aiff; do echo "▶ $f"; afplay "$f"; done
 
-# Generate the icns file from the icon set.
+# Render Cue for all platforms and package the macOS icon set.
 generate-icon:
+    swift scripts/icons.swift
     iconutil -c icns Cheers.iconset
 
 # Review the prototype locally using the private URL printed on startup.

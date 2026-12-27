@@ -103,6 +103,7 @@ impl Lab {
         let mut child = Command::new(CLIENT)
             .args(args)
             .env("CHEERS_DATA_DIR", self.root.path().join(who))
+            .env("XDG_CACHE_HOME", self.root.path().join("cache"))
             .env("CHEERS_OFFLINE", if offline { "1" } else { "0" })
             .env("PATH", self.root.path())
             .env("BANNER_LOG", self.root.path().join("banners"))
@@ -125,6 +126,12 @@ impl Lab {
             assert!(!error.contains(input) && !output.contains(input));
         }
         if ok { output } else { error }
+    }
+
+    fn banner_prefix(&self) -> String {
+        let icon = self.root.path().join("cache/cheers/cue-v1.png");
+        assert_eq!(fs::read(&icon).unwrap(), include_bytes!("../cue.png"));
+        format!("-a Cheers -i {} --", icon.display())
     }
 
     fn run(&self, who: &str, args: &[&str]) -> String {
@@ -260,7 +267,7 @@ fn trailing_link_moves_out_of_shared_text_only() {
     lab.run("Omarchy", &["send", &text]);
     assert_eq!(
         fs::read_to_string(lab.root.path().join("banners")).unwrap(),
-        format!("-a Cheers -- Cheers {text}\n")
+        format!("{} Cheers {text}\n", lab.banner_prefix())
     );
     let rows = lab.rows("phone", &[]);
     assert_eq!(rows[0]["message"], "Success\nPlease review.");
@@ -328,7 +335,7 @@ fn invalid_web_links_never_reach_the_inbox_or_banner() {
     assert_eq!(lab.rows("a", &[])[0]["url"], url);
     assert_eq!(
         fs::read_to_string(lab.root.path().join("banners")).unwrap(),
-        "-a Cheers -- Cheers URL attached\n"
+        format!("{} Cheers URL attached\n", lab.banner_prefix())
     );
 }
 
@@ -384,7 +391,10 @@ fn incoming_items_are_silent_and_no_history_is_private() {
     lab.run("b", &["cloud", "sync"]);
     assert_eq!(
         fs::read_to_string(lab.root.path().join("banners")).unwrap(),
-        "-a Cheers -- Cheers private banner\n-a Cheers -- Local visible\n"
+        format!(
+            "{0} Cheers private banner\n{0} Local visible\n",
+            lab.banner_prefix()
+        )
     );
 }
 
@@ -492,4 +502,19 @@ fn existing_profile_keeps_credentials_and_unacknowledged_operations() {
     let rows = lab.rows("b", &[]);
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["message"], "replaced");
+}
+
+#[test]
+fn banner_works_without_writable_icon_cache() {
+    let lab = Lab::new(false);
+    fs::write(lab.root.path().join("cache"), "blocked").unwrap();
+    let notifier = lab.root.path().join("notify-send");
+    fs::write(&notifier, "#!/bin/sh\necho \"$*\" >> \"$BANNER_LOG\"\n").unwrap();
+    fs::set_permissions(notifier, fs::Permissions::from_mode(0o700)).unwrap();
+    lab.run("a", &["--no-history", "still visible"]);
+    assert_eq!(
+        fs::read_to_string(lab.root.path().join("banners")).unwrap(),
+        "-a Cheers -- Cheers still visible\n"
+    );
+    assert!(!lab.root.path().join("a").exists());
 }

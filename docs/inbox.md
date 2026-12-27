@@ -10,13 +10,13 @@ Use `cheers inbox` for your history, `cheers inbox --background` to start withou
 
 | Menu bar | Meaning |
 | --- | --- |
-| Glasses | Caught up |
-| Glasses and a dot | Unread notifications |
-| Glasses and an exclamation mark | At least one unread item needs attention |
+| C | Caught up |
+| C with a square | Unread notifications |
+| C with an exclamation mark | At least one unread item needs attention |
 
 Opening the Inbox leaves unread items intact. Opening a local row follows its action. Use the row menu to read without opening, inspect the destination, mark unread, save or remove an item. A remote web link opens only when selected from the row menu.
 
-Group by date, source, project or device. Use `--thread` to provide the project name. For AW, projects correspond to workspace names. Press ⌘F to search, arrows to select, Return to open, Escape to dismiss and ⌘, for settings. Global shortcuts are off by default. Choose ⌃⌥I or ⇧⌘I in Settings. Right-click the glasses to quit.
+Group by date, source, project or device. Use `--thread` to provide the project name. For AW, projects correspond to workspace names. Press ⌘F to search, arrows to select, Return to open, Escape to dismiss and ⌘, for settings. Global shortcuts are off by default. Choose ⌃⌥I or ⇧⌘I in Settings. Right-click the C to quit.
 
 ## Send a notification
 

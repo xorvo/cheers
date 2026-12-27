@@ -15,7 +15,7 @@ The [installer](../scripts/install.sh) selects `cheers-linux-x86_64` or `cheers-
 For a specific version, download and inspect the script before running it.
 
 ```sh
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.1.0/install.sh -o install.sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.2.0/install.sh -o install.sh
 cat install.sh
 sh install.sh
 ```
@@ -34,6 +34,10 @@ To [build from source](../docs/development.md#linux-cli-and-server), run these c
 cargo build --locked --release -p cheers-linux
 install -Dm755 target/release/cheers "$HOME/.local/bin/cheers"
 ```
+
+## Desktop icon
+
+The client embeds Cue and passes a cached PNG to `notify-send`. The cache lives in `$XDG_CACHE_HOME/cheers` or `~/.cache/cheers`. The file contains only artwork. If the cache is unavailable, Cheers still requests a banner. Your notification daemon controls whether it displays icons. Using `--inbox-only` skips the desktop path entirely.
 
 ## Send a link from an agent
 

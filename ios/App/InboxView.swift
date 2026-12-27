@@ -87,8 +87,8 @@ struct InboxView: View {
 
   private var more: some View {
     Menu {
-      Button("Dismissed", systemImage: "arrow.uturn.backward") { select(.dismissed) }
-      Menu("Muted sources", systemImage: "bell.slash") {
+      Button("Dismissed", image: .softRestore) { select(.dismissed) }
+      Menu("Muted sources", image: .softMute) {
         if inbox.notifications.mutedSources.isEmpty {
           Text("No muted sources")
         }
@@ -96,15 +96,15 @@ struct InboxView: View {
           Button("Unmute \(name)", systemImage: "bell") { changeMute(name) }
         }
       }
-      Button("Search notifications", systemImage: "magnifyingglass") {
+      Button("Search notifications", image: .softSearch) {
         choosing = false
         searching = true
         focused = true
       }
-      Menu("More filters", systemImage: "line.3.horizontal.decrease") {
-        Button("Unread", systemImage: "envelope") { select(.unread) }
-        Button("Attention", systemImage: "exclamationmark.circle") { select(.attention) }
-        Button("Saved", systemImage: "bookmark") { select(.saved) }
+      Menu("More filters", image: .softFilter) {
+        Button("Unread", image: .softUnread) { select(.unread) }
+        Button("Attention", image: .softAttention) { select(.attention) }
+        Button("Saved", image: .softSave) { select(.saved) }
       }
       Divider()
       Button("Settings", systemImage: "gearshape") { settings = true }
@@ -123,7 +123,7 @@ struct InboxView: View {
 
   private var searchBox: some View {
     HStack {
-      Image(systemName: "magnifyingglass")
+      SoftIcon(.softSearch, size: 20)
       TextField("Search notifications", text: $query).focused($focused)
         .autocorrectionDisabled().textInputAutocapitalization(.never)
       Button("Cancel", action: endSearch).frame(minHeight: Metro.Size.hitTarget)
@@ -194,16 +194,18 @@ struct InboxView: View {
     .swipeActions(edge: .leading) {
       Button(
         restoring ? "Restore" : "Dismiss",
-        systemImage: restoring ? "arrow.uturn.backward" : "checkmark"
+        image: restoring ? .softRestore : .softDismiss
       ) {
         changeVisibility(row.id, !restoring)
       }.tint(Metro.dismiss)
     }
     .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-      Button(muted ? "Unmute" : "Mute", systemImage: muted ? "bell" : "bell.slash") {
-        changeMute(row.source)
+      Button { changeMute(row.source) } label: {
+        Label { Text(muted ? "Unmute" : "Mute") } icon: {
+          if muted { Image(systemName: "bell") } else { Image(.softMute) }
+        }
       }.tint(Metro.mute).disabled(!inbox.notifications.canToggleMute(row.source))
-      Button(row.read ? "Unread" : "Read", systemImage: row.read ? "envelope" : "envelope.open") {
+      Button(row.read ? "Unread" : "Read", image: row.read ? .softUnread : .softRead) {
         inbox.edit(SharedChange(kind: "patch", id: row.id, read: !row.read))
         feedback.play(.action)
         showUndo(row.read ? "Marked as unread" : "Marked as read") {
