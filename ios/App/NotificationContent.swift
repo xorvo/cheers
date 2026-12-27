@@ -11,6 +11,13 @@ struct NotificationContent {
   private static let detector = try? NSDataDetector(
     types: NSTextCheckingResult.CheckingType.link.rawValue)
 
+  // The sending CLI defaults the title to "Cheers". A queue of identical
+  // titles would conceal the actual messages.
+  static func headline(_ row: SharedItem) -> String {
+    let useMessage = row.title.isEmpty || row.title == "Cheers" || row.title == row.source
+    return preview(useMessage && !row.message.isEmpty ? row.message : row.title)
+  }
+
   static func preview(_ text: String) -> String {
     guard text.localizedCaseInsensitiveContains("http") else { return text }
     var preview = text

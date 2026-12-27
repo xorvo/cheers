@@ -96,12 +96,17 @@ final class PushNotifications: NSObject, ObservableObject, UIApplicationDelegate
     guard let inbox, inbox.pairing?.device.id == deviceID, settings != inbox.notifications
     else { return }
     let old = inbox.notifications
+    // While alerts are off, source preferences are for the next opt-in.
+    // Never cancel a pending opt-out or trigger a new APNs registration.
+    let localOnly = old.mode == .off && settings.mode == .off
+      && inbox.queue?.notificationsPending != true
     do {
-      try inbox.storeNotifications(settings, pending: true)
+      try inbox.storeNotifications(settings, pending: !localOnly)
     } catch {
       status = .failed("Couldn’t save settings on this iPhone.")
       return
     }
+    if localOnly { return }
     if settings.mode == .off || (!old.privatePreview && settings.privatePreview) {
       delivery.clearAlerts()
     }
@@ -246,4 +251,22 @@ final class PushNotifications: NSObject, ObservableObject, UIApplicationDelegate
   }
 
   func waitForUpdates() async { await worker?.value }
+}
+
+extension PushSettings {
+  func canToggleMute(_ source: String) -> Bool {
+    mutedSources.contains(source) || (!source.isEmpty && mutedSources.count < 256)
+  }
+}
+
+extension PushNotifications {
+  func toggleMute(_ source: String) {
+    guard var settings = inbox?.notifications, settings.canToggleMute(source) else { return }
+    if settings.mutedSources.contains(source) {
+      settings.mutedSources.removeAll { $0 == source }
+    } else {
+      settings.mutedSources.append(source)
+    }
+    update(settings)
+  }
 }

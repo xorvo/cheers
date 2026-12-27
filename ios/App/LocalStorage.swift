@@ -53,6 +53,8 @@ struct CachedInbox: Codable {
   // Optional so existing paired devices can read their cache after an upgrade.
   var notifications: PushSettings?
   var notificationsPending: Bool?
+  // Local presentation only. Keep the original items available for undo and alert taps.
+  var dismissedIDs: Set<String>?
 
   // Reapply edits made while a fetch was in flight, including unacknowledged
   // operations after a restart. Keep their original opIDs for safe retries.

@@ -53,8 +53,8 @@ private final class PushFixture {
     try? FileManager.default.removeItem(at: file.url.deletingLastPathComponent())
   }
 
-  func enable() async {
-    var settings = PushSettings()
+  func enable(_ initial: PushSettings = PushSettings()) async {
+    var settings = initial
     settings.mode = .attention
     push.update(settings)
     await push.waitForUpdates()
@@ -64,6 +64,27 @@ private final class PushFixture {
 }
 
 final class PushTests: XCTestCase {
+  func testSourceMutesAreOptionalOnTheWireAndInLegacyCaches() throws {
+    let legacy = Data(
+      """
+      {"mode":"all","sound":"silent","privatePreview":true,
+       "sourceSounds":{"CI":"Clink"},"mutedDevices":[]}
+      """.utf8)
+    let decoder = JSONDecoder()
+    let encoder = JSONEncoder()
+    var settings = try decoder.decode(PushSettings.self, from: legacy)
+    XCTAssertTrue(settings.mutedSources.isEmpty)
+    settings.mutedSources = ["CI", "Build box"]
+    let body = try encoder.encode(settings)
+    XCTAssertEqual(try decoder.decode(PushSettings.self, from: body), settings)
+    let json = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+    XCTAssertEqual(json["mutedSources"] as? [String], settings.mutedSources)
+    settings.mutedSources.removeAll()
+    let original = try JSONSerialization.jsonObject(with: legacy) as? NSDictionary
+    XCTAssertEqual(
+      try JSONSerialization.jsonObject(with: encoder.encode(settings)) as? NSDictionary, original)
+  }
+
   func testAllBundledSoundsArePlayableAndUnderThirtySeconds() throws {
     let custom = PushSound.allCases.filter { $0 != .silent && $0 != .system }
     XCTAssertEqual(custom.count, 8)
@@ -107,6 +128,7 @@ final class PushTests: XCTestCase {
     settings.privatePreview = false
     settings.sourceSounds = ["CI": .clink, "aw": .silent]
     settings.mutedDevices = [UUID().uuidString]
+    settings.mutedSources = ["CI"]
     f.onWrite = { [unowned f] in
       f.onWrite = nil
       settings.privatePreview = true
@@ -164,5 +186,30 @@ final class PushTests: XCTestCase {
     XCTAssertNil(restarted.pairing)
     XCTAssertNil(try f.credentials.load())
     XCTAssertNil(try f.file.load())
+  }
+}
+
+extension PushTests {
+  @MainActor
+  func testSourceMuteWhileOffStaysLocalUntilOptInAndPreservesSound() async throws {
+    let f = PushFixture()
+    defer { f.cleanup() }
+    let inbox = try f.install()
+    var preferences = inbox.notifications
+    preferences.sourceSounds["CI"] = .clink
+    f.push.update(preferences)
+    f.push.toggleMute("CI")
+    await f.push.waitForUpdates()
+    XCTAssertTrue(f.writes.isEmpty)
+    XCTAssertEqual(f.prompts, 0)
+    XCTAssertEqual(f.cancellations, 0)
+    XCTAssertEqual(try f.file.load()?.notifications?.mutedSources, ["CI"])
+    XCTAssertEqual(inbox.queue?.notificationsPending, false)
+    await f.enable(inbox.notifications)
+    XCTAssertEqual(f.writes.last?.0.mutedSources, ["CI"])
+    f.push.toggleMute("CI")
+    await f.push.waitForUpdates()
+    XCTAssertEqual(f.writes.last?.0.mutedSources, [])
+    XCTAssertEqual(f.writes.last?.0.sourceSounds["CI"], .clink)
   }
 }

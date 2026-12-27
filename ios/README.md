@@ -2,7 +2,7 @@
 
 Browse the same private queue as your Macs and Linux machines. The iOS 17+ app checks for changes when active, then every ten seconds while open. Pull down to refresh. Push alerts are optional. There is no background polling or remote command execution.
 
-<img src="inbox.png" alt="Cheers on iPhone showing attention, progress, saved and read notifications" width="300">
+<img src="inbox.png" alt="Cheers on iPhone with the All queue, unread markers, links and progress" width="300">
 
 ## Connect
 
@@ -23,10 +23,11 @@ Keep the QR code private. It works once and expires after five minutes. Generate
 
 ## Notifications
 
-Alerts start **Off**. On a physical iPhone using the TestFlight build, open the gear menu and tap **Notifications**. Choose **Attention only** for messages marked with `--attention`, or **All** for new messages. Allow notifications when prompted. The server needs [APNs configuration](../server/README.md#optional-iphone-alerts).
+Alerts start **Off**. On a physical iPhone using the TestFlight build, open **… → Settings → Notifications**. Choose **Attention only** for messages marked with `--attention`, or **All** for new messages. Allow notifications when prompted. The server needs [APNs configuration](../server/README.md#optional-iphone-alerts).
 
 - **Private previews** starts on. Apple receives a generic alert, the notification UUID and any chosen sound. Turn privacy off to show the title, source, device, progress, subtitle and message on the Lock Screen through Apple. Attached links are fetched from your server. URLs typed into the message itself can appear in full previews.
 - **Default sound** starts at **Silent**. Pick a sound for each source you want to hear. Use **Add Source** to enter the exact name passed to `--source`. The play button previews bundled sounds. A silent alert can still show a banner.
+- **Muted sources** under **…** lists sources you muted with a swipe. Muting stops banners and sounds from that source on this iPhone, including attention alerts. Unmuting restores its sound choice. Update your server to a build supporting [source mutes](../docs/shared-api.md#iphone-alert-preferences) before using this action.
 - **Allow alerts from** lets you mute individual sending devices without hiding their messages.
 
 The server needs to receive settings changes before they take effect. While a change is pending, earlier rules can still apply. Keep Cheers open on your LAN or VPN to retry. Tap a new alert to open its exact notification even with filters active. Cached items work offline. If the phone hasn’t received the item yet, reconnect and tap **Retry sync**. A removed or replaced item is unavailable. Alerts sent before your server upgrade have no item ID. Push delivery does not require exposing your home server to the internet.
@@ -37,7 +38,13 @@ To test, assign a sound to `CI`, lock the phone and run `cheers send --source CI
 
 Send a web address from a paired computer with `cheers send --link https://example.org/results "Results ready"`. In the detail view, choose **Open in Browser** or **Copy Link**. iOS handles the address using its normal link settings. Older messages with HTTP(S) links in the title, subtitle or body also work. Tapping an alert never launches a web page on its own.
 
-Open a row to read its full text and mark it read everywhere. Swipe right to toggle read status, or left to save or delete. Deletion requires confirmation and affects all paired devices. Filter by sending device or search title, subtitle, message, attached URL, source, thread and device name.
+**All** counts notifications still on this iPhone’s main screen, including ones you’ve read. Tap the heading to filter by one device or source. Tap **×** to return to All. Find search, saved items, attention and unread filters under **…**.
+
+- Swipe right to dismiss on this iPhone. Tap **Undo** or open **… → Dismissed** and swipe right to restore. Dismissal leaves read status and other devices alone. Replacements appear as new items.
+- Swipe left to mark read or unread across devices, or mute the source on this phone.
+- Tap a row to read it everywhere. The detail screen also lets you save or unsave it. **Delete everywhere** asks for confirmation before removing the shared item.
+
+Under **… → Settings → Interactions**, haptics start on and gesture sounds start off. Filter changes, opening details and dismissals have distinct cues. Scrolling, automatic sync and opening a push alert do not trigger app gesture feedback. See the [design system](../design/README.md) for interaction details.
 
 Edits work offline and retry on the next foreground sync. Credentials live in this device's Keychain. The cached inbox and pending changes are stored in a protected file excluded from backup. Under **Connection**, check the last sync and pending count before disconnecting. Disconnect removes local data including pending edits. To retire this iPhone, revoke its token on the server too. Revocation alone leaves downloaded data on the phone.
 

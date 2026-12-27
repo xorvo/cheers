@@ -16,6 +16,7 @@ targets:
     sources:
       - App
       - ../Shared/SharedAPI.swift
+      - ../Shared/CheersDesign.swift
       - path: ../Sounds
         buildPhase: resources
     settings:

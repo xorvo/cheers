@@ -56,6 +56,78 @@ final class AlertTests: XCTestCase {
   }
 
   @MainActor
+  func testDismissAndUndoStayLocalAcrossOfflineRestart() async throws {
+    let snapshot = SharedSnapshot(revision: "1", device: device, items: [item])
+    let server = AlertServer { revision in
+      guard revision == nil else { throw URLError(.notConnectedToInternet) }
+      return snapshot
+    }
+    let inbox = Inbox(file: file, credentials: credentials) { _ in server }
+    await inbox.connect(SharedConnection(endpoint: "https://example.test", token: "test"))
+    await inbox.refresh()
+    XCTAssertNotNil(inbox.error)
+    XCTAssertTrue(inbox.setDismissed(true, id: item.id))
+    XCTAssertFalse(inbox.setDismissed(true, id: item.id))
+    XCTAssertEqual(inbox.items, [item])
+    XCTAssertEqual(inbox.pending, 0)
+
+    let restarted = Inbox(file: file, credentials: credentials) { _ in server }
+    restarted.restore()
+    XCTAssertEqual(restarted.dismissedIDs, [item.id])
+    restarted.openAlert(item.id)
+    XCTAssertEqual(restarted.path, [item.id])
+    XCTAssertEqual(restarted.items, [item])
+    XCTAssertTrue(restarted.setDismissed(false, id: item.id))
+    let cache = try XCTUnwrap(file.load())
+    XCTAssertEqual(cache.dismissedIDs, [])
+    XCTAssertEqual(cache.snapshot, snapshot)
+    XCTAssertTrue(cache.pending.isEmpty)
+  }
+
+  @MainActor
+  func testDismissDuringRefreshSurvivesUntilReplacement() async throws {
+    var next = SharedSnapshot(revision: "1", device: device, items: [item])
+    weak var current: Inbox?
+    let server = AlertServer { [item] revision in
+      if revision == "1" {
+        XCTAssertEqual(current?.setDismissed(true, id: item.id), true)
+      }
+      return next
+    }
+    let inbox = Inbox(file: file, credentials: credentials) { _ in server }
+    current = inbox
+    await inbox.connect(SharedConnection(endpoint: "https://example.test", token: "test"))
+    next.revision = "2"
+    next.items[0].read = true
+    await inbox.refresh()
+    XCTAssertEqual(inbox.dismissedIDs, [item.id])
+    XCTAssertEqual(inbox.items, next.items)
+    next.revision = "3"
+    next.items[0].id = UUID().uuidString
+    await inbox.refresh()
+    XCTAssertTrue(inbox.dismissedIDs.isEmpty)
+    XCTAssertEqual(try file.load()?.dismissedIDs, [])
+    XCTAssertFalse(inbox.setDismissed(true, id: item.id))
+    XCTAssertEqual(inbox.items, next.items)
+  }
+
+  @MainActor
+  func testFailedDismissalDoesNotHideNotification() async throws {
+    let snapshot = SharedSnapshot(revision: "1", device: device, items: [item])
+    let server = AlertServer { _ in snapshot }
+    let inbox = Inbox(file: file, credentials: credentials) { _ in server }
+    await inbox.connect(SharedConnection(endpoint: "https://example.test", token: "test"))
+    // A directory in place of the queue file forces an atomic write failure.
+    try file.remove()
+    try FileManager.default.createDirectory(at: file.url, withIntermediateDirectories: false)
+    XCTAssertFalse(inbox.setDismissed(true, id: item.id))
+    XCTAssertNotNil(inbox.error)
+    XCTAssertTrue(inbox.dismissedIDs.isEmpty)
+    XCTAssertEqual(inbox.items, [item])
+    XCTAssertEqual(inbox.pending, 0)
+  }
+
+  @MainActor
   func testTapBeforeLaunchUsesExactCachedIDOfflineAndDisconnectClearsRoute() async throws {
     let push = PushNotifications()
     push.openAlert(["itemID": item.id, "url": "https://untrusted.example"])

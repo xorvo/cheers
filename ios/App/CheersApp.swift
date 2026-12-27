@@ -11,7 +11,8 @@ struct CheersApp: App {
       Group {
         if inbox.pairing == nil { PairView(inbox: inbox) } else { InboxView(inbox: inbox) }
       }
-      .tint(.indigo)
+      .preferredColorScheme(.dark)
+      .tint(Metro.accent)
       .environmentObject(push)
       .onChange(of: inbox.pairing?.device.id) { _, _ in push.attach(inbox) }
       .task(id: phase) {
@@ -57,7 +58,8 @@ struct PairView: View {
             Image("WelcomeMark").resizable().frame(width: 90, height: 90)
               .clipShape(RoundedRectangle(cornerRadius: 21, style: .continuous))
               .accessibilityHidden(true)
-            Text("Cheers").font(.system(.largeTitle, design: .rounded, weight: .bold))
+            Text("Cheers").font(.custom("HelveticaNeue-Light", size: Metro.Size.heading, relativeTo: .largeTitle))
+              .tracking(-2)
             Text("Connect to your server to see notifications from all your devices.")
               .multilineTextAlignment(.center).foregroundStyle(.secondary)
           }.frame(maxWidth: .infinity)
@@ -79,6 +81,7 @@ struct PairView: View {
             } label: {
               Label("Scan QR Code", systemImage: "qrcode.viewfinder")
                 .labelStyle(.titleAndIcon)
+                .foregroundStyle(Metro.onAccent)
                 .font(.headline).frame(maxWidth: .infinity).padding(.vertical, 4)
             }
             .buttonStyle(.borderedProminent)
@@ -117,7 +120,8 @@ struct PairView: View {
           .disabled(inbox.syncing)
         }
         if let error = inbox.error { Text(error).foregroundStyle(.red) }
-      }.scrollDismissesKeyboard(.interactively)
+      }.scrollContentBackground(.hidden).background(Metro.canvas)
+      .scrollDismissesKeyboard(.interactively)
       .sheet(isPresented: $scanning) { PairScanner(inbox: inbox) }
     }
   }

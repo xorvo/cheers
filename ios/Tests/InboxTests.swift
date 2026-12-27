@@ -97,3 +97,46 @@ extension InboxTests {
     XCTAssertNil(try credentials.load())
   }
 }
+
+extension InboxTests {
+  func testActiveFilterCountsReadRowsAndUsesDeviceIDs() {
+    var other = row
+    other.id = "other"
+    other.deviceID = "same-name-different-id"
+    other.read = true
+    var hidden = row
+    hidden.id = "hidden"
+    hidden.source = "ci"
+    let items = [row, other, hidden]
+    let dismissed: Set = [hidden.id]
+    let active = InboxFilter.all.rows(in: items, dismissed: dismissed)
+    let choices = FilterChoices(active: active)
+    XCTAssertEqual(choices.all.count, 2)
+    XCTAssertEqual(choices.devices.map(\.count), [1, 1])
+    XCTAssertEqual(choices.sources.map(\.count), [2])
+    XCTAssertEqual(choices.sources.first?.id, .source("CI"))
+    XCTAssertEqual(InboxFilter.device(id: other.deviceID!, name: "Build box")
+      .rows(in: items, dismissed: dismissed), [other])
+    XCTAssertEqual(InboxFilter.dismissed.rows(in: items, dismissed: dismissed), [hidden])
+    XCTAssertEqual(InboxFilter.source("CI").rows(in: items, dismissed: []), [row, other])
+    XCTAssertEqual(InboxFilter.all.rows(in: items, dismissed: dismissed, query: "failed"), active)
+    XCTAssertEqual(InboxFilter.unread.rows(in: items, dismissed: dismissed), [row])
+  }
+
+  func testSingleFilterCanBeEmptyAfterLastDismissal() {
+    let selected = InboxFilter.source(row.source)
+    XCTAssertTrue(selected.rows(in: [row], dismissed: [row.id]).isEmpty)
+    XCTAssertEqual(selected.rows(in: [row], dismissed: []), [row])
+  }
+}
+
+extension InboxTests {
+  func testQueueHeadlineShowsTheMessageForDefaultCLITitles() {
+    var item = row
+    XCTAssertEqual(NotificationContent.headline(item), "Tests")
+    for title in ["", "Cheers", "CI"] {
+      item.title = title
+      XCTAssertEqual(NotificationContent.headline(item), "Failed")
+    }
+  }
+}

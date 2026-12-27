@@ -22,7 +22,7 @@ For [iPhone](../ios/README.md#connect), generate a one-time QR code on the serve
 | --- | --- |
 | Mac | Run `cheers inbox --background` at login. The helper sends changes and checks for updates about every ten seconds. When closed, use `cheers cloud sync`. |
 | Linux | Shared sends, edits and history reads trigger a sync. An [optional user timer](../linux/README.md#offline-use-and-automation) retries in the background. |
-| iPhone | The app refreshes while active and on opening an alert. Pull down to refresh. [Push alerts](../ios/README.md#notifications) start off. |
+| iPhone | The app refreshes while active and on opening an alert. [Swipe right to dismiss locally](../ios/README.md#use-the-inbox) or left to mute a source on this phone. Pull down to refresh. [Push alerts](../ios/README.md#notifications) start off. |
 
 Desktop clients receive remote items silently. On a Mac, group by device or filter by sender in the menu bar. If manual sync works but the menu helper stays offline, check **System Settings → Privacy & Security → Local Network**. Terminal and the helper may need separate access.
 

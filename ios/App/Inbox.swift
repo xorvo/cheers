@@ -22,6 +22,7 @@ final class Inbox: ObservableObject {
   private var api: InboxTransport?
   private var alertDuringSync = false
   var items: [SharedItem] { queue?.visible ?? [] }
+  var dismissedIDs: Set<String> { queue?.dismissedIDs ?? [] }
   var pending: Int { queue?.pending.count ?? 0 }
   var notifications: PushSettings { queue?.notifications ?? PushSettings() }
 
@@ -111,6 +112,23 @@ final class Inbox: ObservableObject {
     queue = cache
   }
 
+  @discardableResult
+  func setDismissed(_ dismissed: Bool, id: String) -> Bool {
+    guard var cache = queue, dismissedIDs.contains(id) != dismissed,
+      cache.visible.contains(where: { $0.id == id })
+    else { return false }
+    var ids = dismissedIDs
+    if dismissed { ids.insert(id) } else { ids.remove(id) }
+    cache.dismissedIDs = ids
+    do {
+      try persist(cache)
+      return true
+    } catch {
+      self.error = "Couldn’t save your change. \(error.localizedDescription)"
+      return false
+    }
+  }
+
   func edit(_ change: SharedChange) {
     guard var cache = queue else { return }
     cache.pending.append(change)
@@ -149,6 +167,7 @@ final class Inbox: ObservableObject {
         guard var current = queue, incoming.device.id == start.snapshot.device.id
         else { throw URLError(.badServerResponse) }
         current.snapshot = incoming
+        current.dismissedIDs?.formIntersection(incoming.items.lazy.map(\.id))
         current.pending.removeFirst(batch.count)
         try persist(current)
       } else if !batch.isEmpty {
