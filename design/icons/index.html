@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cue and Soft · Cheers iconography</title>
+<style>
+:root{--color-accent:#C1FC4C;--color-canvas:#080908;--color-onAccent:#142000;--color-text:#FCFCF9}
+*{box-sizing:border-box}
+body{margin:auto;background:#f6f6f0;color:#161914;font:16px/1.4 -apple-system,BlinkMacSystemFont,Arial,sans-serif;padding:0 clamp(16px,4vw,44px) 28px;max-width:980px}
+header,footer,.row,nav{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+header,footer,.row{justify-content:space-between}
+header,footer{font-size:14px;padding:18px 0;border-bottom:1px solid #cdcec5}
+header strong{font-size:23px;letter-spacing:-1px}
+small,header span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;font-weight:600}
+header span{padding:5px 8px;background:var(--color-accent);color:var(--color-onAccent)}
+h1,h2{font:300 clamp(36px,5vw,50px)/1 'Helvetica Neue',Arial,sans-serif;letter-spacing:-.055em;margin:0}
+.row{margin:28px 0 16px}
+a{color:inherit;text-underline-offset:3px}
+.identity{background:var(--color-canvas);color:var(--color-text);display:grid;grid-template-columns:36% 1fr;align-items:center;gap:22px;padding:24px}
+.identity>a{display:flex;justify-content:center}
+.identity>a img{width:100%;max-width:212px}
+.rack,.icons{display:grid}
+.rack{grid-template-columns:repeat(3,1fr);gap:16px 0}
+.rack a,.icons a{display:grid;justify-items:center;align-content:center;text-decoration:none;gap:9px;font-size:13px;min-height:58px}
+.rack a:hover,.icons a:hover{text-decoration:underline}
+.rack img{filter:invert(1)}
+.rack small{grid-column:1/-1;color:var(--color-accent);text-align:center}
+.icons{grid-template-columns:repeat(8,1fr);background:#e8e9e1;gap:1px;padding:12px 0}
+.icons a{min-height:94px}
+.icons img{height:var(--size,24px);width:var(--size,24px)}
+.icons.dark{background:var(--color-canvas);color:var(--color-text)}
+.icons.dark img{filter:invert(1)}
+button,select{background:none;color:inherit;border:0;font:inherit;min-height:44px;cursor:pointer}
+button{display:flex;align-items:center;gap:7px}
+button:before{content:'';background:var(--color-canvas);width:14px;height:14px;border-radius:50%}
+button[aria-pressed=true]:before{box-shadow:inset 0 0 0 3px var(--color-canvas);background:var(--color-accent)}
+p,nav{font-size:14px;color:#51554e}
+footer{margin-top:22px;border-top:1px solid #cdcec5;border-bottom:0}
+@media(max-width:700px){.icons{grid-template-columns:repeat(4,1fr)}.identity{grid-template-columns:1fr;gap:0;padding:12px 8px 24px}.identity>a img{max-width:150px}nav,.row{gap:10px}nav{font-size:13px}}
+</style>
+<header><strong>Cheers</strong><span>Approved artwork</span></header>
+<main>
+  <div class="row"><h1>Cue</h1><a href="approved/cue.svg">Standalone mark ↗</a></div>
+  <section class="identity" aria-label="Cue app icon and desktop templates">
+    <a href="approved/cue-dark.svg"><img src="approved/cue-dark.svg" alt="Cue on a dark background"></a>
+    <div class="rack">
+      <small>Compact mark</small>
+      <a href="approved/cue-small.svg"><img src="approved/cue-small.svg" width="16" alt="">16 px</a>
+      <a href="approved/cue-small.svg"><img src="approved/cue-small.svg" width="24" alt="">24 px</a>
+      <a href="approved/cue-small.svg"><img src="approved/cue-small.svg" width="32" alt="">32 px</a>
+      <small>Desktop status</small>
+      <a href="approved/status-idle.svg"><img src="approved/status-idle.svg" alt="">Idle</a>
+      <a href="approved/status-unread.svg"><img src="approved/status-unread.svg" alt="">Unread</a>
+      <a href="approved/status-attention.svg"><img src="approved/status-attention.svg" alt="">Attention</a>
+    </div>
+  </section>
+  <div class="row">
+    <h2>Soft</h2>
+    <nav aria-label="Preview controls">
+      <button aria-pressed="false" id="theme">Dark</button>
+      <select aria-label="Icon size" id="size"><option>16px</option><option>20px</option><option selected>24px</option><option>48px</option></select>
+    </nav>
+  </div>
+  <section class="icons" aria-label="Approved Soft outlines"></section>
+  <p>Open any icon for its SVG. Soft uses a 24-unit grid, a 1.8-unit stroke and round caps and joins.</p>
+</main>
+<footer>
+  <a href="README.md">Usage and drawing guide</a>
+  <a href="../../docs/icon-update.md">Platform integration</a>
+</footer>
+<script>
+const names = ['Inbox','Unread','Read','Attention','Save','Mute','Link','Copy',
+               'Search','Filter','Dismiss','Restore','Paired','Sync','Done','Close']
+const grid = document.querySelector('.icons')
+for (const name of names) {
+  const link = document.createElement('a')
+  link.href = 'approved/soft/' + name.toLowerCase() + '.svg'
+  const img = new Image()
+  img.alt = ''
+  img.src = link.href
+  link.append(img, name)
+  grid.append(link)
+}
+const theme = document.getElementById('theme')
+theme.onclick = () => theme.setAttribute('aria-pressed',grid.classList.toggle('dark'))
+const size = document.getElementById('size')
+size.onchange = () => grid.style.setProperty('--size',size.value)
+</script>
+</html>
