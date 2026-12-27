@@ -34,4 +34,18 @@ Revision requested. Keep C and try a longer, gentler sound.
 
 Can a slower onset and quieter tail make the sound comfortable for repeated use? C keeps its original file and timing. A preserves Veil's pitch, B lowers it slightly, D emphasizes air, and E overlaps two soft echoes. Run `rounds/03/edit.sh` with FFmpeg to rebuild the edits from round 02.
 
+Revision requested. All four edits shared the same two source files, making it hard to choose a direction.
+
+## Round 04
+
+Which material or gesture feels right for the drawer? Each candidate uses a separate synthesis process. Run `swift render.swift` in rounds/04. The previous Veil reference remains in round 03, with no favorite selected for this round.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Paper | A sheet bending, sliding and settling |
+| B | Crystal | A single glass rim strike with a decaying shimmer |
+| C | Ripple | Two air pockets closing at different sizes |
+| D | Latch | A mechanical release at touch, followed by a cushioned stop |
+| E | Orbit | A slowly expanding electronic tone |
+
 Decision pending.

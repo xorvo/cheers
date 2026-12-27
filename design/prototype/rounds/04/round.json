@@ -1,0 +1,13 @@
+{
+  "id": "04",
+  "title": "Open a notification",
+  "prompt": "Which direction is worth exploring?",
+  "previewDrawer": true,
+  "sounds": [
+    {"id":"A","name":"Paper"},
+    {"id":"B","name":"Crystal"},
+    {"id":"C","name":"Ripple"},
+    {"id":"D","name":"Latch","atPress":true},
+    {"id":"E","name":"Orbit"}
+  ]
+}
