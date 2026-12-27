@@ -1,0 +1,13 @@
+{
+  "id":"10",
+  "interaction":"dismiss",
+  "title":"Dismiss a notification",
+  "prompt":"When should the low note come through?",
+  "sounds":[
+    {"id":"A","name":"Octave"},
+    {"id":"B","name":"Trail"},
+    {"id":"C","name":"Settle"},
+    {"id":"D","name":"Brush"},
+    {"id":"E","name":"Float"}
+  ]
+}

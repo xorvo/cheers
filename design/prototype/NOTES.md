@@ -120,6 +120,20 @@ Which gesture sounds like a natural counterpart to Felt? All five use the same p
 | D | Brush | Felt sliding over the strings, settling onto a muted C4 |
 | E | Chord | A soft F major chord with a shared release |
 
+Revision requested. A and D were shortlisted. No favorite was selected.
+
+## Round 10
+
+When should the low note come through relative to the brush? Run `rounds/10/render.sh` to copy the two references and rebuild three alternatives using the original Felt piano and the round 09 brush layer. All five start on dismissal. The opening reference stays unchanged.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Octave | Round 09 A, unchanged |
+| B | Trail | F3 immediately, with a brush beginning 46 ms later |
+| C | Settle | Brush first, with F3 landing 139 ms into the swipe release |
+| D | Brush | Round 09 D, unchanged |
+| E | Float | F3 gradually emerges under the brush without a distinct hammer attack |
+
 Decision pending.
 
 ## Subsequent reviews
