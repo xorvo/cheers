@@ -1,3 +1,16 @@
+# Approved gesture sounds
+
+All six prototype decisions are complete. The links point to the exact recordings reviewed. Production clients and incoming alert settings remain unchanged.
+
+| Gesture | Sound | Round | Duration |
+|---|---|---|---|
+| Open a notification | [Felt](rounds/08/C.wav) | 08 C | 395 ms |
+| Dismiss | [Octave](rounds/10/A.wav) | 10 A | 328 ms |
+| Undo dismissal | [Lift](rounds/11/A.wav) | 11 A | 411 ms |
+| Reveal filters | [Drop](rounds/13/B.wav) | 13 B | 211 ms |
+| Change or clear a filter | [Soft C](rounds/15/A.wav) | 15 A | 194 ms |
+| Toggle read, save or mute | [Pulse](rounds/16/A.wav) | 16 A | 140 ms |
+
 # Opening a notification
 
 ## Round 01
@@ -227,4 +240,4 @@ Which single cue feels right for frequent actions, including reversing a change?
 | D | Key | A single dry key contact with no string |
 | E | Twin | Muted C4 and F4 sharing a short release |
 
-Decision pending. This is the last of the six gesture reviews. Incoming alerts retain their own sound settings.
+**Approved in round 16 — A, [Pulse](rounds/16/A.wav).** Play this 140 ms F3 cue when the user changes read, saved or muted status in either direction. Automatically marking a notification as read stays silent. This completes the six gesture reviews.
