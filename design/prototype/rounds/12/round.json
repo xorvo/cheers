@@ -1,0 +1,13 @@
+{
+  "id":"12",
+  "interaction":"reveal",
+  "title":"Reveal filters",
+  "prompt":"Which sound fits the moment the choices appear?",
+  "sounds":[
+    {"id":"A","name":"Hinge"},
+    {"id":"B","name":"Spread"},
+    {"id":"C","name":"Ripple"},
+    {"id":"D","name":"Halo"},
+    {"id":"E","name":"Touch"}
+  ]
+}

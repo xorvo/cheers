@@ -18,6 +18,7 @@ const motion = name => 1000*parseFloat(getComputedStyle(document.documentElement
 let active, preview, felt, octave, drag, cancelUndo
 const dismissing = () => round?.interaction==='dismiss'
 const undoing = () => round?.interaction==='undo'
+const revealing = () => round?.interaction==='reveal'
 const swipeEnabled = () => dismissing() || undoing()
 const rowMotion = []
 function resetPreview(){
@@ -53,6 +54,7 @@ function update(){
 }
 function stop(){
   sequence++
+  if(revealing()) setChooser(false)
   resetPreview()
   if(source) {source.stop();source=null}
   document.querySelectorAll('.sounding').forEach(el=>el.classList.remove('sounding'))
@@ -65,13 +67,14 @@ function cue(buffer, delay=0){
   node.connect(context.destination)
   node.start(context.currentTime + delay/1000)
 }
-async function play(id,count=1,row=null,distance=0) {
+async function play(id,count=1,{row=null,distance=0,manualReveal=false}={}) {
   stop()
   const serial = sequence
-  const demo = !swipeEnabled() && round.previewDrawer && !row && !reduced.matches
-  const opening = swipeEnabled() && row && !distance
+  const reference = round.interaction!=='open'
+  const demo = !reference && round.previewDrawer && !row && !reduced.matches
+  const opening = reference && row && !distance
   const pair = !row && $('withReference').checked
-  if((demo || swipeEnabled()) && active) closeDetail(false)
+  if((demo || reference) && active) closeDetail(false)
   if(!opening)select(id)
   const clip = clips.get(id)
   if (authorized && !closed) $('status').textContent=''
@@ -110,6 +113,7 @@ async function play(id,count=1,row=null,distance=0) {
         resetPreview()
       }
       if(demo) previewDetail(press)
+      if(revealing()) setChooser(true)
       const delay = dismissing()
         ? previewDismiss(target,distance)
         : round.previewDrawer && !find(id).atPress ? press : 0
@@ -123,6 +127,12 @@ async function play(id,count=1,row=null,distance=0) {
       await wait(Math.max(220,clip.buffer.duration*1000))
       if(serial!==sequence) return
       clip.el.classList.remove('sounding')
+      if(revealing()){
+        if(manualReveal)return
+        await wait(Math.max(0,850-clip.buffer.duration*1000))
+        if(serial!==sequence)return
+        setChooser(false)
+      }
       if(demo && preview){
         await preview.finished.catch(()=>{})
         if(serial!==sequence)return
@@ -229,8 +239,10 @@ function closeDetail(focus=true){
   if(focus)active.focus({preventScroll:true})
   active=null
 }
+const compact=matchMedia('(max-width:850px)')
+const visibleQueue=()=>compact.matches ? queue.slice(0,2) : queue
 function updateCount(removed=0){
-  const count = matchMedia('(max-width:850px)').matches ? 2 : queue.length
+  const count = visibleQueue().length
   $('list').querySelector('sup').textContent=String(count-removed).padStart(2,'0')
 }
 // Waveforms simulate the drag. For a real swipe the finger already did that
@@ -321,7 +333,7 @@ function swipe(row){
     drag=null
     const commit=e.type==='pointerup' && row.classList.contains('armed')
     row.classList.remove('dragging','armed')
-    if(commit)play(current,1,row,offset)
+    if(commit)play(current,1,{row,distance:offset})
     else if(offset && !reduced.matches)snapBack=row.animate(
       [{transform:'translateX('+offset+'px)'},{transform:'translateX(0)'}],
       {duration:motion('release'),easing:'ease-out'})
@@ -331,6 +343,69 @@ function swipe(row){
     if(moved && e.detail!==0){e.preventDefault();e.stopImmediatePropagation()}
   },true)
 }
+let filter=null
+function setChooser(open){
+  const panel=$('filters')
+  if(panel.hidden===!open)return
+  $('toggleFilters').setAttribute('aria-expanded',open)
+  panel.hidden=!open
+  $('rows').hidden=open
+  const entering=open?panel:$('rows')
+  if(open)panel.scrollTop=0
+  if(!reduced.matches){
+    const from=open ? {opacity:0,transform:'translateX(-12px)'} : {opacity:0}
+    entering.animate([from,{opacity:1,transform:'none'}],{duration:motion('rows'),easing:'ease-out'})
+  }
+}
+function renderFilters(){
+  const items=visibleQueue()
+  const matches=item=>!filter || item[filter.column]===filter.name
+  const toggle=$('toggleFilters')
+  toggle.firstChild.textContent=filter?.name || 'All'
+  toggle.querySelector('sup').textContent=String(items.filter(matches).length).padStart(2,'0')
+  for(const row of $('rows').children)row.hidden=!matches(queue[row.dataset.index])
+  const panel=$('filters')
+  panel.replaceChildren()
+  function option(choice,count){
+    const button=document.createElement('button')
+    const title=document.createElement('span'), total=document.createElement('small')
+    title.textContent=choice?.name || 'All notifications'
+    total.textContent=count
+    button.setAttribute('aria-pressed',filter?.column===choice?.column && filter?.name===choice?.name)
+    button.append(title,total)
+    button.onclick=()=>{
+      stop()
+      filter=choice
+      renderFilters()
+      toggle.focus({preventScroll:true})
+    }
+    panel.append(button)
+  }
+  option(null,items.length)
+  for(const [column,title] of [[1,'Devices'],[0,'Sources']]){
+    const label=document.createElement('div')
+    label.className='label'
+    label.textContent=title
+    panel.append(label)
+    for(const name of new Set(items.map(item=>item[column]))){
+      option({name,column},items.filter(item=>item[column]===name).length)
+    }
+  }
+}
+function setupFilters(){
+  const toggle=document.createElement('button')
+  toggle.id='toggleFilters'
+  toggle.setAttribute('aria-controls','filters')
+  toggle.setAttribute('aria-expanded','false')
+  toggle.append(...$('heading').childNodes)
+  $('heading').append(toggle)
+  toggle.onclick=()=>$('filters').hidden ? play(current,1,{manualReveal:true}) : stop()
+  renderFilters()
+  compact.addEventListener('change',()=>{
+    if(filter && !visibleQueue().some(item=>item[filter.column]===filter.name))filter=null
+    renderFilters()
+  })
+}
 function mock(){
   queue.forEach(([source,device,time,message],index)=>{
     const el=document.createElement('button')
@@ -338,10 +413,11 @@ function mock(){
     el.dataset.index=index
     if(swipeEnabled())swipe(el)
     el.innerHTML='<span class="meta">'+source+' <small>'+device+'</small><time>'+time+'</time></span><span class="title">'+message+'</span>'
-    el.onclick=()=>{if(!active)play(current,1,el)}
+    el.onclick=()=>{if(!active)play(current,1,{row:el})}
     $('rows').append(el)
   })
   $('back').onclick=()=>closeDetail()
+  if(revealing())return setupFilters()
   updateCount()
   addEventListener('resize',()=>updateCount(cancelUndo?1:0))
 }
@@ -412,6 +488,7 @@ $('repeat').onclick=()=>$('repeat').textContent.trim()==='Stop'?stop():play(curr
 document.addEventListener('keydown',e=>{
   if(!current||document.querySelector('dialog[open]')||e.metaKey||e.altKey||e.ctrlKey||e.repeat)return
   if(e.key==='Escape'&&cancelUndo){stop();return}
+  if(e.key==='Escape'&&!$('filters').hidden){stop();$('toggleFilters').focus({preventScroll:true});return}
   if(e.key==='Escape'&&active){$('back').click();return}
   if(e.code==='Space'&&e.target===document.body){e.preventDefault();play(current)}
   if(!['ArrowLeft','ArrowRight'].includes(e.key))return
@@ -437,6 +514,14 @@ async function init(){
   $('question').textContent=round.prompt
   $('number').textContent=round.id
   context=new (window.AudioContext||window.webkitAudioContext)()
+  if(revealing()){
+    document.body.classList.add('reveal')
+    $('scope').textContent='This ends the review for revealing filters. Nothing ships from this demo.'
+    document.querySelector('.hint').textContent='Tap the heading to open filters. Choosing a device or source is silent. Tap a notification to compare with Felt.'
+  }
+  if(swipeEnabled() || revealing()){
+    felt=await context.decodeAudioData(await (await get('/open.wav')).arrayBuffer())
+  }
   if(swipeEnabled()){
     document.body.classList.add('dismiss')
     $('soundsLabel').hidden=true
@@ -445,7 +530,6 @@ async function init(){
     document.querySelector('.hint').textContent=undoing()
       ? 'Tap to hear Felt. Swipe right to hear Octave. Tap Undo to try the selected sound.'
       : 'Tap a row to open it with Felt. Swipe right to dismiss. Rows reset for the next try.'
-    felt=await context.decodeAudioData(await (await get('/open.wav')).arrayBuffer())
     if(undoing()){
       $('pair').lastChild.textContent='Play Octave first'
       $('withReference').checked=true
@@ -459,7 +543,9 @@ async function init(){
   round.sounds.forEach((s,i)=>track(s,buffers[i]))
   select(find(url.searchParams.get('variant'))?.id||round.sounds[0].id)
   mock()
-  $('instruction').textContent=undoing()
+  $('instruction').textContent=revealing()
+    ? 'Tap the heading or preview a sound below.'
+    : undoing()
     ? 'Swipe right, then tap Undo. Or play a sound below.'
     : dismissing()
     ? 'Swipe a row right to dismiss. Tap it to hear Felt.'

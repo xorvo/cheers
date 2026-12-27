@@ -4,11 +4,12 @@ Compare one interaction at a time using mock notifications and real WAV files. T
 
 ## Listen and decide
 
-Run `just review 11` from the repo root on macOS or Linux for the first Undo review. Substitute any earlier round number to revisit it. Use the private link printed in the terminal. The bare address is a listening preview. A fragment in the private URL grants permission to submit feedback. Keep the link and its QR code private. Use this HTTP prototype only on a trusted network.
+Run `just review 12` from the repo root on macOS or Linux for the first filter reveal review. Substitute any earlier round number to revisit it. Use the private link printed in the terminal. The bare address is a listening preview. A fragment in the private URL grants permission to submit feedback. Keep the link and its QR code private. Use this HTTP prototype only on a trusted network.
 
 - Tap a waveform to preview the interaction. Arrow keys compare options and Space replays when the page has focus. Add `?variant=B` before the fragment to start on B.
 - For dismissal, swipe a mock row right and release beyond 35% of the row width. Cancel or release early for silence. The row resets automatically. Tap a row to open it with the approved Felt sound. **Play Felt first** pairs that opening preview with each dismissal candidate. Listening to Felt alone does not count as hearing a candidate.
 - For Undo, swipe right to hear Octave, then tap **Undo** within 5.1 seconds to hear the selected candidate. If you let the time expire, the mock resets silently. Waveform previews do both steps for you. Turn off **Play Octave first** to hear each return on its own.
+- For filter reveal, tap **All** or the current heading to open the chooser. Close it with the same heading or choose a device or source. Only opening the chooser plays the candidate. Waveform previews close the chooser automatically.
 - Hearts shortlist sounds on this page. Choose **Give feedback** to pick a favorite or **None yet**. A sentence about what felt wrong is enough.
 - **Request another round** saves the review. **Sign off** has a second confirmation and finishes this interaction. Only one submission is accepted per round. Reloading before sending discards the draft.
 - The page checks for a new round every 30 seconds when visible and on returning to the tab. It never autoplays. The same private link works for every round.
@@ -29,6 +30,8 @@ While this review is open, rearm `./feedback.sh HOST --wake` as a background com
 6. To retire the listener, run `systemctl --user disable --now cheers-review.service` on the review host. Keep receipts private. To rotate access, move the key out of state and restart the review service. Generate a fresh link on the host from the service working directory with `LISTEN=LAN_IP:PORT ROUND=rounds/02 ./cheers-review link`.
 
 For a different project, reuse the round manifest, single-decision receipt and review loop. Replace the sample interaction in web/studio.js and the app theme. The candidate IDs belong to a particular round.
+
+For filter reveal rounds, use `"interaction":"reveal"`. Follow the piano theme direction in NOTES.md for all remaining gestures.
 
 For Undo rounds, use `"interaction":"undo"`. Round 08 C and round 10 A serve as the opening and dismissal references. Only restoring a row counts toward the review.
 

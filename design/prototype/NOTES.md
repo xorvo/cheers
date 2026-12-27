@@ -150,8 +150,26 @@ Which sound feels right when the row comes back? Run `rounds/11/render.sh` to re
 | D | Brush | A brightening sweep of felt lands on F4 |
 | E | Echo | A single F4 with a faint F5 resonance after the hammer lifts |
 
+**Approved in round 11 — A, [Lift](rounds/11/A.wav).** Play the 411 ms rising octave when Undo restores the dismissed notification.
+
+**Theme direction.** Keep the current family centered on the felt piano. Reserve [Brush](rounds/11/D.wav) for a possible separate theme paired with sliding animations. Leave brush layers out of this set.
+
+# Revealing filters
+
+## Round 12
+
+Which sound fits the moment the choices appear? Run `rounds/12/render.sh` to regenerate the five piano studies with the Felt instrument. Each begins when the filter list starts its 210 ms entrance. Closing and choosing are silent in this round. Aim for a lighter gesture than opening a notification, with enough room for a quick selection.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Hinge | A brief C4, damped early with a quiet key return |
+| B | Spread | A3 and F4 open together, 24 ms apart |
+| C | Ripple | F4 drops to C4 in 65 ms |
+| D | Halo | A soft, higher C5 with a gentle release |
+| E | Touch | The key mechanism with a trace of muted F3 |
+
 Decision pending.
 
 ## Subsequent reviews
 
-Continue after Undo with revealing filters, then changing or clearing a filter, then the shared cue for read, save and mute changes. Review and sign off each interaction separately. Incoming alerts retain their own sound settings.
+After revealing filters, review changing or clearing a filter, then the shared cue for read, save and mute changes. Review and sign off each interaction separately. Incoming alerts retain their own sound settings.

@@ -65,6 +65,20 @@ sup{font-size:var(--size-count);line-height:1;letter-spacing:-.04em;color:var(--
 .row:nth-child(n+3) .meta:before{display:none}
 #detail{position:absolute;inset:0;background:var(--color-canvas);transform:translateX(101%);transition:transform var(--motion-detail) cubic-bezier(.2,.72,.16,1)}
 .open #detail{transform:none}
+.reveal .screen{overflow:clip}
+.reveal #list{display:flex;flex-direction:column;height:100%}
+.reveal .heading{display:block}
+#toggleFilters{align-items:start;letter-spacing:inherit;gap:0}
+#toggleFilters sup:after{content:"";display:inline-block;width:7px;height:7px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-4px) rotate(45deg);margin-left:9px;transition:transform var(--motion-rows)}
+#toggleFilters[aria-expanded=true] sup:after{transform:rotate(225deg)}
+#toggleFilters:active,#filters button:active{background:var(--color-pressed);opacity:1}
+#filters{overflow-y:auto;overscroll-behavior:contain;margin-inline:calc(-1 * var(--pad))}
+#filters button{width:100%;justify-content:start;padding:0 var(--pad);font-size:var(--size-choice);min-height:50px;letter-spacing:-.025em}
+#filters button:first-child{border-bottom:1px solid var(--color-track)}
+#filters small{margin-left:auto;color:var(--color-secondary);font-size:16px}
+#filters [aria-pressed=true],#filters [aria-pressed=true] small,#filters .label{color:var(--lime)}
+#filters [aria-pressed=true] span:after{content:" ✓";font-size:.8em}
+#filters .label{padding:16px var(--pad) 5px}
 #undoBar{position:absolute;inset:auto 0 0;background:var(--color-panel);display:flex;align-items:center;justify-content:space-between;padding-left:var(--pad);height:52px}
 #undo{height:100%;padding:0 var(--pad);color:var(--lime);font-weight:600}
 #undo:active,#undo.lit{background:var(--color-pressed)}
@@ -100,6 +114,12 @@ textarea{font:inherit;padding:10px;width:100%;background:#fff;border:1px solid #
  #list,#detail{padding-top:10px}
  #list>.label{display:none}
  .heading{font-size:36px;line-height:40px;margin:0}
+ .reveal .screen{height:250px}
+ .reveal .caption{top:auto;bottom:7px;right:12px}
+ .reveal #selected{background:var(--color-canvas);padding:2px 5px}
+ .reveal:has(#toggleFilters[aria-expanded=true]) .caption{display:none}
+ #filters button{font-size:20px;min-height:44px}
+ #filters .label{padding-block:9px 2px}
  sup{font-size:16px;margin:4px}
  .row{padding-block:9px}
  .meta,.meta small,time{font-size:13px}

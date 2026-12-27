@@ -36,6 +36,7 @@ enum Interaction {
     Open,
     Dismiss,
     Undo,
+    Reveal,
 }
 #[derive(Deserialize, Serialize)]
 struct Round {
@@ -213,7 +214,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     assert_eq!(files.len(), round.sounds.len());
     // Approved references are independent of the candidates for this round.
-    if matches!(round.interaction, Interaction::Dismiss | Interaction::Undo) {
+    if !matches!(round.interaction, Interaction::Open) {
         files.insert(
             "/open.wav".into(),
             Bytes::from_static(include_bytes!("../rounds/08/C.wav")),
