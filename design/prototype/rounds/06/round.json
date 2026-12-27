@@ -1,0 +1,13 @@
+{
+  "id":"06",
+  "title":"Open a notification",
+  "prompt":"Which piano sound or mechanical cue would you keep?",
+  "previewDrawer":true,
+  "sounds":[
+    {"id":"A","name":"Magnet"},
+    {"id":"B","name":"Felt","atPress":true},
+    {"id":"C","name":"Grand"},
+    {"id":"D","name":"Latch","atPress":true},
+    {"id":"E","name":"Pedal"}
+  ]
+}

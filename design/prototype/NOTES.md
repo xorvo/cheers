@@ -62,4 +62,18 @@ Does the drawer feel best when the cue emphasizes the initial release, movement 
 | D | Latch | Round 04 reference with release and cushioned stop |
 | E | Reed | A spring flexes, vibrates and settles |
 
+Revision requested. Keep A and D for comparison and explore piano sounds.
+
+## Round 06
+
+Does a piano key feel right for opening the drawer? Run `swift render.swift` in rounds/06. The three new sounds use synthesized piano strings, hammer contact, damper release and short reflections. A and D retain their files and playback timing from round 05.
+
+| ID | Sound | Design |
+|---|---|---|
+| A | Magnet | Round 05 reference, catches late in the slide |
+| B | Felt | Soft middle-register key on press with a quiet return |
+| C | Grand | Brighter upper-register key as the drawer starts moving |
+| D | Latch | Round 05 reference, releases on press |
+| E | Pedal | A soft chord sustained through the slide |
+
 Decision pending.
