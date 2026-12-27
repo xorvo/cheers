@@ -1,0 +1,13 @@
+{
+  "id":"07",
+  "title":"Open a notification",
+  "prompt":"Which felt piano note fits the tap?",
+  "previewDrawer":true,
+  "sounds":[
+    {"id":"A","name":"A3","atPress":true},
+    {"id":"B","name":"D4 · Felt","atPress":true},
+    {"id":"C","name":"F4","atPress":true},
+    {"id":"D","name":"A4","atPress":true},
+    {"id":"E","name":"D5","atPress":true}
+  ]
+}

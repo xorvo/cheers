@@ -76,4 +76,18 @@ Does a piano key feel right for opening the drawer? Run `swift render.swift` in 
 | D | Latch | Round 05 reference, releases on press |
 | E | Pedal | A soft chord sustained through the slide |
 
+Revision requested. Keep B, Felt, and explore pitch.
+
+## Round 07
+
+Which pitch suits the same soft piano gesture? Run `rounds/07/render.sh` to reuse the round 06 Swift piano model. B is an exact copy of round 06 B. The other keys vary the string frequency while keeping the same hammer, damper, return noise, level target, press timing and 395 ms duration.
+
+| ID | Note | Frequency |
+|---|---|---|
+| A | A3 | 220 Hz |
+| B | D4, original Felt | 293.665 Hz |
+| C | F4 | 349.228 Hz |
+| D | A4 | 440 Hz |
+| E | D5 | 587.330 Hz |
+
 Decision pending.
