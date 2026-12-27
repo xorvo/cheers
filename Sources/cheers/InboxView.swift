@@ -30,10 +30,12 @@ struct InboxView: View {
         ? row.source
         : grouping == "Project"
           ? row.project
-          : calendar.isDateInToday(row.date)
-            ? "Today"
-            : calendar.isDateInYesterday(row.date)
-              ? "Yesterday" : row.date.formatted(date: .abbreviated, time: .omitted)
+          : grouping == "Device"
+            ? row.deviceName ?? "Local only"
+            : calendar.isDateInToday(row.date)
+              ? "Today"
+              : calendar.isDateInYesterday(row.date)
+                ? "Yesterday" : row.date.formatted(date: .abbreviated, time: .omitted)
       if groups[key] == nil { keys.append(key) }
       groups[key, default: []].append(row)
     }
@@ -72,14 +74,22 @@ struct InboxView: View {
         Image(nsImage: appArtwork ?? NSApp.applicationIconImage).resizable().frame(
           width: 31, height: 31)
       }
-      Text(model.settings ? "Settings" : "Cheers").font(
-        .system(size: 19, weight: .bold, design: .rounded))
+      Text(model.settings ? "Settings" : (CheersProfile.preview ? "Cheers Preview" : "Cheers"))
+        .font(
+          .system(size: 19, weight: .bold, design: .rounded))
       if count > 0 && !model.settings {
         Text("\(count)").font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
           .padding(.horizontal, 7).padding(.vertical, 3).background(
             accent.opacity(0.12), in: Capsule())
       }
       Spacer()
+      if model.connected != nil && !model.demo {
+        icon(
+          model.syncFailure == nil ? "icloud" : "exclamationmark.icloud",
+          model.syncStatus + " · Sync now"
+        ) { model.syncNow() }
+        .disabled(model.syncing)
+      }
       if model.busy { ProgressView().controlSize(.small) }
       if model.demo { Button("Exit demo") { model.configure("inbox") }.buttonStyle(.borderless) }
       if !model.settings {
@@ -89,9 +99,17 @@ struct InboxView: View {
         }
         Menu {
           Picker("Group by", selection: $grouping) {
-            ForEach(["Date", "Source", "Project"], id: \.self) { Text($0) }
+            ForEach(["Date", "Source", "Project", "Device"], id: \.self) { Text($0) }
           }
           Divider()
+          if model.connected != nil && !model.demo {
+            Menu("Device") {
+              Button("All devices") { model.device = nil }
+              ForEach(model.devices, id: \.id) { device in
+                Button(device.name) { model.device = device.id }
+              }
+            }
+          }
           Button("All sources") { model.source = nil }
           ForEach(model.sources, id: \.self) { name in
             Button(name) { model.source = name }
@@ -118,6 +136,13 @@ struct InboxView: View {
             searching = false
             model.selected = model.visible.first?.id
           }
+      }
+      if let device = model.devices.first(where: { $0.id == model.device }) {
+        Button {
+          model.device = nil
+        } label: {
+          Label(device.name, systemImage: "xmark.circle.fill").lineLimit(1)
+        }.buttonStyle(.plain)
       }
       if let source = model.source {
         Button {
@@ -193,7 +218,10 @@ struct InboxView: View {
       Spacer()
       if confirmClear {
         Button("Cancel") { confirmClear = false }
-        Button("Clear unsaved", role: .destructive) {
+        Button(
+          model.connected == nil || model.demo ? "Clear unsaved" : "Clear on all devices",
+          role: .destructive
+        ) {
           model.remove()
           confirmClear = false
         }
@@ -271,6 +299,10 @@ private struct InboxRow: View {
                 .font(.caption).foregroundStyle(.secondary).lineLimit(1)
               }
             }
+            if let deviceName = item.deviceName {
+              Text(item.source + " · " + deviceName).font(.caption).foregroundStyle(.secondary)
+                .lineLimit(1)
+            }
             if let subtitle = item.subtitle {
               Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
@@ -295,7 +327,7 @@ private struct InboxRow: View {
             if expanded == item.id {
               Text(item.source + " · " + item.date.formatted()).font(.caption).foregroundStyle(
                 .secondary)
-              if let target = item.onClick?.joined(separator: " ") ?? item.reveal ?? item.url {
+              if let target = item.onClick?.joined(separator: " ") ?? item.reveal ?? item.url ?? item.sharedLink {
                 Text(target).font(.system(size: 10, design: .monospaced)).foregroundStyle(
                   .secondary
                 ).lineLimit(6)
@@ -344,13 +376,18 @@ private struct InboxRow: View {
     return item.read ? .clear : accent.opacity(0.055)
   }
   @ViewBuilder private var actions: some View {
+    if let link = SharedWebLink.parse(item.sharedLink), let host = link.host {
+      Link("Open \(host)", destination: link)
+    }
     Button(expanded == item.id ? "Collapse" : "Show details") {
       expanded = expanded == item.id ? nil : item.id
     }
     Button(item.read ? "Mark unread" : "Mark read") { model.edit(item.id) { $0.read.toggle() } }
     Button(item.pinned ? "Unsave" : "Save") { model.edit(item.id) { $0.pinned.toggle() } }
     Divider()
-    Button("Remove", role: .destructive) { model.remove(item.id) }
+    Button(item.deviceID == nil ? "Remove" : "Remove on all devices", role: .destructive) {
+      model.remove(item.id)
+    }
   }
 }
 
@@ -363,6 +400,7 @@ private struct PreferencesView: View {
       Picker("Open Inbox", selection: $model.shortcut) {
         ForEach(["Off", "⌃⌥I", "⇧⌘I"], id: \.self) { Text($0) }
       }.onChange(of: model.shortcut) { _ in model.applyShortcut() }
+      SharedSettings(model: model)
       Section("Sound") {
         Picker("Source", selection: $source) {
           ForEach(model.sources, id: \.self) { Text($0) }
@@ -427,5 +465,53 @@ private struct PreferencesView: View {
       .onChange(of: model.prefs.end) { _ in model.save() }
       .onChange(of: model.prefs.record) { _ in model.save() }
       .onChange(of: model.prefs.retention) { _ in model.save() }
+  }
+}
+
+private struct SharedSettings: View {
+  @ObservedObject var model: InboxModel
+  @State private var pairing = ""
+  @State private var confirm = false
+  private var connection: SharedConnection? {
+    try? JSONDecoder().decode(SharedConnection.self, from: Data(pairing.utf8))
+  }
+
+  var body: some View {
+    Section("Shared Inbox") {
+      if let device = model.connected {
+        LabeledContent("This Mac", value: device.name)
+        Text(model.syncStatus).font(.caption).foregroundStyle(.secondary)
+        Text("Remote items arrive silently. Read, saved and deleted items sync across devices.")
+          .font(.caption)
+        HStack {
+          Button("Sync now") { model.syncNow() }
+          Button("Disconnect…", role: .destructive) { confirm = true }
+            .confirmationDialog(
+              "Remove remote items from this Mac? Your server keeps its history.",
+              isPresented: $confirm
+            ) {
+              Button("Disconnect", role: .destructive) {
+                model.performCloud { try CloudSync.disconnect() }
+              }
+            }
+        }.disabled(model.syncing)
+      } else {
+        Text(
+          "Pair with your own server to share new notifications. Existing history stays on this Mac."
+        )
+        .font(.caption).foregroundStyle(.secondary)
+        SecureField("Pairing JSON", text: $pairing)
+        if let connection {
+          Text(connection.endpoint).font(.caption)
+          Button("Connect and share new history") {
+            pairing = ""
+            model.performCloud { _ = try CloudSync.connect(connection) }
+          }.disabled(model.syncing)
+        } else if !pairing.isEmpty {
+          Text("Paste the JSON from the server’s pair command.").font(.caption)
+        }
+        if let failure = model.syncFailure { Text(failure).font(.caption).foregroundStyle(.orange) }
+      }
+    }
   }
 }

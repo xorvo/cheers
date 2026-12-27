@@ -1,57 +1,65 @@
-# Cheers - build and release automation
-
-# Default recipe - show available commands
+# List available commands.
 default:
     @just --list
 
-# Build the app bundle (optionally: just build 3.0.0)
-build version="3.0.0":
-    make build VERSION={{version}}
+stable := `make -s version`
 
-# Clean build artifacts
+# Build the Mac app bundle.
+build version=stable:
+    make build VERSION={{quote(version)}}
+
+# Remove local build products and preserve signing configuration.
 clean:
     make clean
 
-# Install locally to /usr/local
+# Install locally to /usr/local.
 install:
     make install
 
-# Run smoke tests (arg parsing + errors only)
+# Run the Mac unit and CLI smoke tests.
 test:
     make test
 
-# Run smoke tests including live notifications
+# Include live notifications.
 test-live:
     make build && SEND=1 ./test.sh
 
-# 🚀 Create a new release - fully automated (e.g., just release 2.0.0)
-release version:
-    @if [ -n "$(git status --porcelain)" ]; then \
-        echo "❌ Working directory is not clean. Commit or stash changes first."; \
-        exit 1; \
+# Tag the tested main commit and start publication.
+release version=stable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version={{quote(version)}}
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version" = "$(make -s version)" ]]
+    grep -Fx "version=$version" scripts/install.sh
+    test "$(git branch --show-current)" = main
+    test -z "$(git status --porcelain)" || { echo "Commit or stash changes before releasing."; exit 1; }
+    git fetch origin main --tags
+    test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)"
+    if git show-ref --verify --quiet "refs/tags/v$version"; then
+      echo "v$version already exists."
+      exit 1
     fi
-    make build VERSION={{version}}
-    ./test.sh
-    git tag -a v{{version}} -m "Release v{{version}}"
-    git push origin v{{version}}
-    @echo ""
-    @echo "✅ Release v{{version}} initiated. GitHub Actions will build, create the"
-    @echo "   release, and update the Homebrew formula."
-    @echo "📊 Monitor: https://github.com/xorvo/cheers/actions"
+    make test
+    make test-shared
+    test -z "$(git status --porcelain)"
+    git tag -a "v$version" -m "Release Cheers $version"
+    git push origin "refs/tags/v$version"
+    echo "Follow the release at https://github.com/xorvo/cheers/actions"
 
-# Calculate SHA256 for a GitHub release tarball
-sha version:
-    @curl -sL https://github.com/xorvo/cheers/archive/refs/tags/v{{version}}.tar.gz | shasum -a 256
+# Show the source checksum used by the Homebrew formula.
+sha version=stable:
+    #!/usr/bin/env bash
+    set -eo pipefail
+    curl -fsSL "https://github.com/xorvo/cheers/archive/refs/tags/v"{{quote(version)}}".tar.gz" | shasum -a 256
 
-# Regenerate the bundled notification sounds from the synthesis script
+# Regenerate the bundled notification sounds.
 sounds:
-    python3 scripts/make_sounds.py
+    swift scripts/make_sounds.swift
 
-# Audition all bundled sounds
+# Audition all bundled sounds.
 play-sounds:
     @for f in Sounds/*.aiff; do echo "▶ $f"; afplay "$f"; done
 
-# Generate icns file from iconset
+# Generate the icns file from the icon set.
 generate-icon:
     iconutil -c icns Cheers.iconset
-    @echo "✅ Generated Cheers.icns"

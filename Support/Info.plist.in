@@ -20,6 +20,8 @@
     <string>13.0</string>
     <key>CFBundleIconFile</key>
     <string>Cheers</string>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Sync notifications with your private Cheers server on this network.</string>
     <key>LSUIElement</key>
     <true/>
 </dict>

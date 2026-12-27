@@ -1,82 +1,83 @@
-# Development
+# Building and testing Cheers
 
-## Project structure
+Run commands from the repository root unless a section says otherwise. Each platform can build independently.
 
-```
-Package.swift            Swift Package manifest (swift-argument-parser dependency)
-Sources/cheers/
-  main.swift             Entry point; routes notification-click relaunches
-  Cheers.swift           Root command (version, subcommands)
-  SendCommand.swift      `cheers send` (default) — flags and validation
-  RunCommand.swift       `cheers run` — wrap a command, notify on completion
-  SoundsCommand.swift    `cheers sounds` — list available sounds
-  Notifier.swift         Notification sending, --wait response handling
-  ClickHandler.swift     Handles clicks that relaunch the app after exit
-  SoundLibrary.swift     Sound discovery/resolution across all sound dirs
-  Config.swift           ~/.config/cheers/config defaults
-Support/Info.plist.in    Bundle plist template (__VERSION__ substituted)
-Sounds/*.aiff            Bundled sounds (generated, committed)
-scripts/make_sounds.py   Sound synthesis script (stdlib-only Python)
-Makefile                 Build + bundle assembly
-justfile                 Task automation (build, test, release, sounds)
-test.sh                  Smoke tests (SEND=1 adds live notification tests)
+```sh
+git clone https://github.com/xorvo/cheers.git
+cd cheers
 ```
 
-## Requirements
+## macOS CLI and menu bar app
 
-- macOS 13+ (Ventura)
-- Xcode Command Line Tools (Swift 5.9+)
-- Just, optional: `brew install just`
+Use macOS 13+ and the Xcode Command Line Tools with Swift 5.9 or later. Swift Package Manager fetches the pinned argument parser on the first build.
 
-## Building
-
-```bash
-make build                 # builds and assembles build/cheers.app
-make build VERSION=2.1.0   # stamp a specific version
-just build                 # same
+```sh
+make build
+build/cheers.app/Contents/MacOS/cheers --version
+make test
 ```
 
-`swift build` alone produces a bare binary useful for testing argument
-parsing, but it cannot post notifications — macOS requires a bundle
-identifier, so notification features need the app bundle from `make build`.
+`make build` assembles and signs the app and its menu helper. The bare `swift build` executable can parse options but lacks the bundle identity required for notifications. `make test` builds the app and runs the Swift tests and non-interactive CLI checks. For live notifications, grant permission and run `SEND=1 ./test.sh`.
 
-## Testing
+Use a separate profile when testing changes alongside an installed copy.
 
-```bash
-just test        # build + non-interactive smoke tests
-just test-live   # also fires real notifications (needs permission)
+```sh
+make preview
+build/preview/cheers cloud status
+build/preview/cheers inbox
 ```
 
-Things that need a human: clicking a notification (URL open / --execute /
-relaunch handling), action buttons, and the reply field. Quick manual pass:
+The preview uses its own bundle ID, helper and history in `~/Library/Application Support/Cheers Preview`. Use the preview executable throughout the [pairing guide](shared-inbox.md) and give it a separate token. Keep each CLI and its helper on the same version.
 
-```bash
-CHEERS=build/cheers.app/Contents/MacOS/cheers
-$CHEERS -t "Click me" -m "should open GitHub" -o https://github.com
-$CHEERS -t "Choose" -m "pick one" --actions "Yes,No" --wait; echo "exit=$?"
-$CHEERS -t "Reply" -m "type something" --reply
+### Manual click checks
+
+```sh
+app=build/preview/cheers
+"$app" "Open the report" --open https://example.org
+"$app" "Pick one" --actions "Yes,No" --timeout 30
+"$app" "Name the report" --reply
 ```
 
-## How click handling works
+Click the first banner after the sender exits. macOS relaunches the bundle with its saved notification payload. `main.swift` forwards that launch to `ClickHandler.swift`. For the other two examples, the sender stays alive and reports the response on stdout.
 
-`--open`/`--execute` payloads are stored in the notification's `userInfo`,
-which macOS persists with the delivered notification. If the sending process
-has already exited when the user clicks, macOS relaunches `cheers.app` from
-launchd; `main.swift` detects that launch (no args, parent is launchd, no TTY)
-and routes to `ClickHandler`, which executes the stored payload and exits.
-With `--wait`, the original process is still alive and handles the response
-directly.
+## Linux CLI and server
 
-## Sounds
+Install Rust 1.89+ with Cargo, a C toolchain for bundled SQLite and OpenSSL for temporary certificates. On a small Raspberry Pi, set `CARGO_BUILD_JOBS=1` to reduce peak memory.
 
-Bundled sounds are synthesized — see `scripts/make_sounds.py`. Regenerate with
-`just sounds`, audition with `just play-sounds`. The generated `.aiff` files
-are committed so builds don't require Python.
-
-## Releasing
-
-```bash
-just release 2.1.0
+```sh
+cargo build --locked --release -p cheers-server -p cheers-linux
+cargo test --locked --workspace
+cargo fmt --all -- --check
+cargo clippy --workspace --locked --all-targets -- -D warnings
 ```
 
-See [release-process.md](release-process.md).
+The release binaries are `target/release/cheers-server` and `target/release/cheers`. On Mac, use the Rust client only for testing with an isolated `CHEERS_DATA_DIR`. For deployment, see [server setup](../server/README.md) and [Linux installation](../linux/README.md).
+
+## Shared Inbox tests
+
+On a Mac with the Swift and Rust prerequisites, run the cross-client suite. It builds the Mac preview, Linux CLI and HTTPS server, then exercises pairing, offline retry, web links, shared edits and deletion against a temporary loopback database.
+
+```sh
+make test-shared
+```
+
+Run `CHEERS_TEST_MENU=1 make test-shared` in a graphical Mac session to exercise the menu helper too. Quit any running preview helper first. The [wire protocol](shared-api.md) documents data formats and limits.
+
+## iPhone
+
+Follow the [XcodeGen and simulator instructions](../ios/README.md#build-and-test). Edit `ios/project.yml` and regenerate the ignored Xcode project. Use an isolated server and dedicated tokens for pairing tests. Verify production push delivery on a physical phone with an internal TestFlight build.
+
+## Source map
+
+| Location | Purpose |
+| --- | --- |
+| `Sources/cheers/` | macOS commands, Notification Center, menu UI, SQLite store and sync |
+| `Shared/SharedAPI.swift` | Shared Swift transport and data types for Apple clients |
+| `Shared/web_link.rs` | Common web link validation for the server and Linux CLI |
+| `ios/App/`, `ios/Tests/` | iPhone app and tests |
+| `linux/`, `server/` | Rust workspace packages and integration tests |
+| `Tests/cheersTests/`, `Tests/shared/` | Swift unit tests and cross-client tests |
+| `Support/Info.plist.in`, `Makefile` | macOS bundle metadata and build targets |
+| `scripts/`, `Sounds/` | Linux installer, asset generators and bundled sounds |
+
+The optional `just` recipes support building, testing and auditioning sounds. Run `just` to list them. `just sounds` regenerates the committed AIFF files with Swift. See the [release process](release-process.md) for packaging and distribution.

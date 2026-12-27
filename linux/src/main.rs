@@ -1,0 +1,247 @@
+mod api;
+mod store;
+#[path = "../../Shared/web_link.rs"]
+mod web_link;
+
+use anyhow::{Result, bail, ensure};
+use clap::{Args, Parser, Subcommand};
+use std::env;
+use std::io::{self, IsTerminal, Read};
+use std::process::{Command, Stdio};
+use std::time::Duration;
+use wait_timeout::ChildExt;
+
+use api::Credentials;
+use store::Store;
+
+#[derive(Parser)]
+#[command(
+    name = "cheers",
+    version,
+    about = "Local notifications and a private shared Inbox"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Action,
+}
+
+#[derive(Subcommand)]
+enum Action {
+    /// Show a desktop banner and record the notification
+    Send(Send),
+    /// List notifications, newest first
+    History(Filter),
+    /// Mark an item or all items read
+    Read {
+        #[command(flatten)]
+        target: Target,
+        #[arg(long)]
+        unread: bool,
+    },
+    /// Save a notification on all devices
+    Save {
+        id: String,
+        #[arg(long)]
+        unsave: bool,
+    },
+    /// Remove an item or all unsaved items on all devices
+    Clear(Target),
+    /// Manage the shared Inbox
+    #[command(subcommand)]
+    Cloud(Cloud),
+}
+
+#[derive(Args)]
+#[group(required = true, multiple = false)]
+struct Target {
+    id: Option<String>,
+    #[arg(long)]
+    all: bool,
+}
+
+#[derive(Subcommand)]
+enum Cloud {
+    /// Read pairing JSON from stdin, or give a URL and pipe in the raw token
+    Connect {
+        url: Option<String>,
+        #[arg(long, requires = "url")]
+        pin: Option<String>,
+    },
+    /// Show local device identity and pending count
+    Status,
+    /// Send pending edits and refresh the local cache
+    Sync,
+    /// Remove local credentials and remote rows
+    Disconnect {
+        /// Discard pending edits
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+#[derive(Args)]
+#[command(
+    after_long_help = "Example for agents\n  cheers send --source Codex --title 'Review ready' --link 'https://example.org/pr/42' 'All 18 tests passed.'"
+)]
+struct Send {
+    message: String,
+    #[arg(short, long, default_value = "Cheers")]
+    title: String,
+    #[arg(short, long)]
+    subtitle: Option<String>,
+    /// Attach an HTTP(S) link to the Inbox item. Keep the URL out of the message.
+    #[arg(
+        short = 'o',
+        long,
+        visible_alias = "open",
+        value_name = "URL",
+        conflicts_with = "no_history"
+    )]
+    link: Option<String>,
+    #[arg(long, default_value = "Cheers")]
+    source: String,
+    #[arg(long)]
+    thread: Option<String>,
+    #[arg(long)]
+    id: Option<String>,
+    #[arg(long, value_parser = clap::value_parser!(u8).range(0..=100))]
+    progress: Option<u8>,
+    #[arg(long)]
+    attention: bool,
+    #[arg(long)]
+    keep_history: bool,
+    /// Record without a desktop banner
+    #[arg(long, conflicts_with = "no_history")]
+    inbox_only: bool,
+    /// Record only on this device
+    #[arg(long)]
+    local_only: bool,
+    /// Show a desktop banner without local or shared history
+    #[arg(long)]
+    no_history: bool,
+}
+
+#[derive(Args)]
+struct Filter {
+    #[arg(long)]
+    source: Option<String>,
+    #[arg(long)]
+    device: Option<String>,
+    #[arg(long)]
+    json: bool,
+    #[arg(long)]
+    attention: bool,
+    #[arg(long)]
+    saved: bool,
+    #[arg(long)]
+    unread: bool,
+}
+
+fn banner(message: &Send) -> Result<()> {
+    let mut child = Command::new("notify-send")
+        .args(["-a", "Cheers", "--", &message.title, &message.message])
+        .stdin(Stdio::null())
+        .spawn()?;
+    let Some(status) = child.wait_timeout(Duration::from_secs(5))? else {
+        let _ = child.kill();
+        child.wait()?;
+        bail!("desktop notifier timed out")
+    };
+    ensure!(status.success(), "desktop notifier failed");
+    Ok(())
+}
+
+fn pairing(url: Option<String>, pin: Option<String>) -> Result<Credentials> {
+    ensure!(
+        !io::stdin().is_terminal(),
+        "Pipe pairing JSON or a device token to stdin."
+    );
+    let mut input = String::new();
+    io::stdin().take(65537).read_to_string(&mut input)?;
+    ensure!(input.len() <= 65536, "Pairing input is too large.");
+    match url {
+        Some(endpoint) => Ok(Credentials {
+            endpoint,
+            token: input.trim().to_owned(),
+            pin: pin.unwrap_or_default(),
+        }),
+        None => serde_json::from_str(input.trim())
+            .map_err(|_| anyhow::anyhow!("Expected pairing JSON with endpoint, token and pin.")),
+    }
+}
+
+fn run() -> Result<()> {
+    let mut argv: Vec<_> = env::args_os().collect();
+    if let Some(first) = argv.get(1)
+        && !matches!(
+            first.to_str(),
+            Some(
+                "send"
+                    | "history"
+                    | "read"
+                    | "save"
+                    | "clear"
+                    | "cloud"
+                    | "--help"
+                    | "-h"
+                    | "help"
+                    | "--version"
+                    | "-V"
+            )
+        )
+    {
+        argv.insert(1, "send".into());
+    }
+    let action = Cli::parse_from(argv).command;
+    // A remote row never takes the local banner path. --no-history also
+    // avoids opening the database or touching the user's profile directory.
+    if let Action::Send(ref message) = action {
+        if let Some(url) = &message.link {
+            ensure!(
+                web_link::valid_web_link(url),
+                "--link requires an HTTP(S) URL without credentials, up to 2048 bytes."
+            );
+        }
+        if !message.inbox_only && banner(message).is_err() {
+            ensure!(!message.no_history, "Local banner unavailable.");
+            eprintln!("cheers: banner unavailable. Recording in Inbox only.");
+        }
+        if message.no_history {
+            return Ok(());
+        }
+    }
+    let mut db = Store::open()?;
+    match action {
+        Action::Send(message) => {
+            if !db.send(message)? {
+                return Ok(());
+            }
+        }
+        Action::History(filter) => {
+            db.automatic()?;
+            return db.history(filter);
+        }
+        Action::Read { target, unread } => db.edit(target.id, store::Edit::Read(!unread))?,
+        Action::Save { id, unsave } => db.edit(Some(id), store::Edit::Save(!unsave))?,
+        Action::Clear(target) => db.edit(target.id, store::Edit::Remove)?,
+        Action::Cloud(command) => {
+            match command {
+                Cloud::Connect { url, pin } => db.connect(pairing(url, pin)?)?,
+                Cloud::Disconnect { force } => db.disconnect(force)?,
+                Cloud::Sync => db.sync()?,
+                Cloud::Status => (),
+            }
+            return db.status();
+        }
+    }
+    db.automatic()
+}
+
+fn main() {
+    // This single-threaded process creates owner-only SQLite files and journals.
+    unsafe { libc::umask(0o077) };
+    if let Err(err) = run() {
+        eprintln!("cheers: {err:#}");
+        std::process::exit(1);
+    }
+}

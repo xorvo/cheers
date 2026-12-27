@@ -47,8 +47,11 @@ struct Send: ParsableCommand {
     var sound: String?
 
     @Option(name: [.customShort("o"), .long, .customLong("open", withSingleDash: true)],
-            help: "URL to open when the notification is clicked.")
+            help: "URL to open on this Mac only. Use --link to share a web link.")
     var open: String?
+
+    @Option(help: "Attach an HTTP(S) link to the shared notification and open it on a local click.")
+    var link: String?
 
     @Option(name: [.customShort("e"), .long, .customLong("execute", withSingleDash: true)],
             help: "Shell command to run when the notification is clicked.")
@@ -93,12 +96,21 @@ struct Send: ParsableCommand {
     @Option(help: "Application or project name for grouping and preferences.") var source: String?
     @Flag(help: "Flag this item as needing attention until read.") var attention = false
     @Flag(help: "Save without sending a system banner.") var inboxOnly = false
-    @Flag(help: "Skip the local inbox for sensitive notifications.") var noHistory = false
+    @Flag(help: "Skip both local and shared history.") var noHistory = false
+    @Flag(help: "Keep this notification on this Mac, even when connected.") var localOnly = false
     @Flag(help: "Keep separate inbox entries when replacing a banner.") var keepHistory = false
     @Option(help: "Progress percentage from 0 through 100.") var progress: Int?
     @Option(help: "Program and arguments as a JSON array. Runs directly on banner or Inbox click.") var onClick: String?
 
     func validate() throws {
+        if let link {
+            guard let destination = SharedWebLink.parse(link), destination.absoluteString.utf8.count <= 2048 else {
+                throw ValidationError("--link requires an HTTP(S) URL without credentials, up to 2048 bytes.")
+            }
+            if open != nil || onClick != nil || execute != nil || reveal != nil {
+                throw ValidationError("Choose one click destination when using --link.")
+            }
+        }
         if let onClick {
             _ = try Click.parse(onClick)
             if execute != nil || reveal != nil || open != nil { throw ValidationError("Choose one click destination.") }
@@ -152,7 +164,8 @@ struct Send: ParsableCommand {
             message: resolvedMessage!,
             subtitle: subtitle,
             sound: SoundLibrary.resolve(sound ?? config["sound"], warnUnknown: true),
-            openURL: open,
+            openURL: open ?? link,
+            sharedLink: link,
             execute: execute,
             imagePath: image.map { ($0 as NSString).expandingTildeInPath },
             identifier: id,
@@ -164,14 +177,14 @@ struct Send: ParsableCommand {
             replyPlaceholder: replyPlaceholder,
             reportDismissal: shouldWait,
             source: source ?? (thread?.hasPrefix("aw-") == true ? "aw" : "Cheers"),
-            attention: attention, noHistory: noHistory, keepHistory: keepHistory,
+            attention: attention, noHistory: noHistory, localOnly: localOnly, keepHistory: keepHistory,
             progress: progress, onClick: try onClick.map(Click.parse)
         )
 
         if dryRun {
             let fields: [String: String?] = [
                 "title": request.title, "message": request.message, "subtitle": request.subtitle,
-                "id": id, "thread": thread, "open": open, "reveal": request.revealPath,
+                "id": id, "thread": thread, "open": open, "link": link, "reveal": request.revealPath,
                 "preview": request.previewPath, "image": request.imagePath,
                 "execute": execute, "sound": sound ?? config["sound"]
             ]
@@ -184,13 +197,15 @@ struct Send: ParsableCommand {
             payload["progress"] = progress
             payload["attention"] = attention
             payload["inboxOnly"] = inboxOnly
+            payload["localOnly"] = localOnly
+            payload["noHistory"] = noHistory
             let data = try JSONSerialization.data(withJSONObject: payload, options: [.sortedKeys, .withoutEscapingSlashes])
             print(String(decoding: data, as: UTF8.self))
             return
         }
 
         if inboxOnly {
-            try InboxStore().insert(request.entry, keepHistory: keepHistory)
+            try InboxStore().insert(request.entry, keepHistory: keepHistory, localOnly: localOnly)
             return
         }
         let notifier: Notifier
@@ -199,7 +214,7 @@ struct Send: ParsableCommand {
             try notifier.send(request)
         } catch {
             // Keep the request reachable from the menu even with banners disabled.
-            if !noHistory { try? InboxStore().insert(request.entry, keepHistory: keepHistory) }
+            if !noHistory { try? InboxStore().insert(request.entry, keepHistory: keepHistory, localOnly: localOnly) }
             throw error
         }
 

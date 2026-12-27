@@ -12,7 +12,7 @@ struct Cheers: ParsableCommand {
             EXAMPLES:
               cheers "Build finished"
               cheers -t "Deploy" -m "v2.1 is live" --sound Clink -o https://example.com
-              cheers -t "Deploy?" --actions "Ship it,Abort" --wait
+              cheers "Deploy?" --actions "Ship it,Abort" --wait
               cheers run -- make build
               cheers sounds
 
@@ -22,7 +22,7 @@ struct Cheers: ParsableCommand {
               3  timed out waiting for a response
             """,
         version: cheersVersion(),
-        subcommands: [Send.self, Run.self, Sounds.self, Inbox.self, History.self, Read.self, Clear.self, Settings.self],
+        subcommands: [Send.self, Run.self, Sounds.self, Inbox.self, Cloud.self, History.self, Read.self, Save.self, Clear.self, Settings.self],
         defaultSubcommand: Send.self
     )
 }

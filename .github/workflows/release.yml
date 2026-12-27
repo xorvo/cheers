@@ -1,80 +1,129 @@
-name: Release
+name: Build and release
 
 on:
+  pull_request:
   push:
-    tags:
-      - 'v*'
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+defaults:
+  run:
+    shell: bash
 
 jobs:
-  release:
-    runs-on: macos-latest
-    outputs:
-      source_sha256: ${{ steps.source_sha.outputs.SHA256 }}
-      version: ${{ steps.version.outputs.VERSION }}
-
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 20
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test macOS bundle, CLI and Inbox
+        run: |
+          make test
+          test "$(build/cheers.app/Contents/MacOS/cheers --version)" = "$(make -s version)"
+      - name: Compile iPhone app and tests without signing
+        working-directory: ios
+        run: |
+          command -v xcodegen || HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen
+          xcodegen generate
+          xcodebuild -quiet -project Cheers.xcodeproj -scheme Cheers \
+            -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing
 
-    - name: Get version
-      id: version
-      run: |
-        VERSION=${GITHUB_REF#refs/tags/v}
-        echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
-        echo "Building version: $VERSION"
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            arch: x86_64
+          - runner: ubuntu-22.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Test installer and check version
+        run: |
+          test "$(uname -m)" = "${{ matrix.arch }}"
+          grep -Fx "version=$(make -s version)" scripts/install.sh
+          sh Tests/install.sh
+      - name: Build and test native client and server
+        run: |
+          rustup default stable
+          cargo fmt --all -- --check
+          cargo build --locked --release --workspace
+          cargo test --locked --release --workspace
+          for bin in cheers cheers-server; do
+            test "$(target/release/$bin --version)" = "$bin $(make -s version)"
+            install -Dm755 "target/release/$bin" "dist/$bin-linux-$(uname -m)"
+          done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
 
-    - name: Build
-      run: make build VERSION=${{ steps.version.outputs.VERSION }}
-
-    - name: Smoke test
-      run: ./test.sh
-
-    - name: Calculate source tarball SHA256
-      id: source_sha
-      run: |
-        VERSION="${{ steps.version.outputs.VERSION }}"
-        SOURCE_URL="https://github.com/xorvo/cheers/archive/refs/tags/v${VERSION}.tar.gz"
-        SHA256=$(curl -fsSL "$SOURCE_URL" | shasum -a 256 | cut -d' ' -f1)
-        echo "SHA256=$SHA256" >> $GITHUB_OUTPUT
-        echo "Source SHA256: $SHA256"
-
-    - name: Create Release
-      uses: softprops/action-gh-release@v2
-      with:
-        body: |
-          ## Cheers v${{ steps.version.outputs.VERSION }} 🥂
-
-          A delightful macOS notification tool.
-
-          ### Installation
-
-          ```bash
-          brew tap xorvo/tap
-          brew install cheers
-          ```
-
-          ### Usage
-
-          ```bash
-          cheers "Hello World"
-          cheers -t "Deploy?" --actions "Ship it,Abort" --wait
-          cheers run -- make build
-          ```
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-  update-homebrew-tap:
-    needs: release
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v') && github.event_name == 'push'
+    needs: [mac, linux]
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    outputs:
+      version: ${{ steps.prepare.outputs.version }}
+      sha256: ${{ steps.prepare.outputs.sha256 }}
     steps:
-    - name: Trigger Homebrew tap update
-      uses: peter-evans/repository-dispatch@v3
-      with:
-        token: ${{ secrets.TAP_UPDATE_TOKEN }}
-        repository: xorvo/homebrew-tap
-        event-type: update-formula
-        client-payload: '{"formula": "cheers", "version": "${{ needs.release.outputs.version }}", "sha256": "${{ needs.release.outputs.source_sha256 }}"}'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: dist
+      - name: Validate tag, release assets and Homebrew source archive
+        id: prepare
+        run: |
+          version=$(make -s version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$GITHUB_REF_NAME" = "v$version" ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          curl -fsSL --retry 4 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/v$version.tar.gz" -o source.tar.gz
+          tar -tzf source.tar.gz > files
+          grep -Fx "cheers-$version/Shared/SharedAPI.swift" files
+          echo "sha256=$(sha256sum source.tar.gz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          cp scripts/install.sh server/cheers.service dist/
+          cd dist
+          sha256sum cheers{,-server}-linux-{x86_64,aarch64} install.sh cheers.service > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Publish complete GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Cheers $GITHUB_REF_NAME" \
+            --notes-file docs/release-notes.md dist/*
+
+  homebrew:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    steps:
+      - name: Dispatch source version and checksum to the tap
+        env:
+          GH_TOKEN: ${{ secrets.TAP_UPDATE_TOKEN }}
+          VERSION: ${{ needs.publish.outputs.version }}
+          SHA256: ${{ needs.publish.outputs.sha256 }}
+        run: |
+          gh api repos/xorvo/homebrew-tap/dispatches -f event_type=update-formula \
+            -f 'client_payload[formula]=cheers' -f "client_payload[version]=$VERSION" \
+            -f "client_payload[sha256]=$SHA256"

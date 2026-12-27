@@ -58,11 +58,14 @@ struct History: ParsableCommand {
   @Flag var saved = false
   @Flag var json = false
   @Option var source: String?
+  @Option(help: "Match a device name or ID.") var device: String?
   @Option var search: String?
   func run() throws {
     let items = try InboxStore().entries().filter {
       (!unread || !$0.read) && (!attention || $0.needsAttention) && (!saved || $0.pinned)
-        && (source == nil || $0.source == source) && $0.matches(search ?? "")
+        && (source == nil || $0.source == source)
+        && (device == nil || $0.deviceName == device || $0.deviceID == device)
+        && $0.matches(search ?? "")
     }
     if json {
       let encoder = JSONEncoder()
@@ -72,7 +75,8 @@ struct History: ParsableCommand {
     } else {
       for item in items {
         let text = [
-          item.needsAttention ? "!" : item.read ? " " : "•", item.id, item.source, item.title,
+          item.needsAttention ? "!" : item.read ? " " : "•", item.id,
+          item.source + (item.deviceName.map { " · " + $0 } ?? ""), item.title,
           item.message,
         ].joined(separator: "  ")
         print(text.components(separatedBy: .controlCharacters).joined(separator: " "))
@@ -93,12 +97,32 @@ struct Read: ParsableCommand {
   }
 }
 
+struct Save: ParsableCommand {
+  static let configuration = CommandConfiguration(
+    abstract: "Save a notification until explicitly removed.")
+  @Argument var id: String
+  @Flag var unsave = false
+  func run() throws {
+    try InboxStore().update(id) { $0.pinned = !unsave }
+  }
+}
+
 struct Clear: ParsableCommand {
   static let configuration = CommandConfiguration(
-    abstract: "Clear unsaved history. Pass --all or --older-than 7d.")
+    abstract:
+      "Remove an item or clear unsaved history on all devices. Pass an ID, --all or --older-than 7d."
+  )
+  @Argument(help: "Remove a single item, even if saved.") var id: String?
   @Flag var all = false
   @Option var olderThan: String?
   func run() throws {
+    if let id {
+      guard !all, olderThan == nil else {
+        throw ValidationError("Choose an ID, --all or --older-than.")
+      }
+      try InboxStore().remove(id: id)
+      return
+    }
     if all && olderThan == nil {
       try InboxStore().remove()
       return

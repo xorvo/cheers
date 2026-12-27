@@ -1,0 +1,14 @@
+[Unit]
+Description=Cheers personal inbox
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/.local/share/cheers-server
+ExecStart=%h/.local/bin/cheers-server --db cheers.sqlite3 serve --host LAN_ADDRESS --port 8743 --cert server.crt --key server.key
+UMask=0077
+NoNewPrivileges=true
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=default.target

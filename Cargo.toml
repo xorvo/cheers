@@ -1,0 +1,9 @@
+[workspace]
+members = ["server", "linux", "Tests/shared"]
+resolver = "3"
+
+[profile.release]
+strip = "symbols"
+
+[workspace.package]
+version = "3.1.0"

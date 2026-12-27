@@ -9,6 +9,7 @@ struct NotificationRequest {
     var subtitle: String?
     var sound: UNNotificationSound?
     var openURL: String?
+    var sharedLink: String?
     var execute: String?
     var imagePath: String?
     var identifier: String?
@@ -24,6 +25,7 @@ struct NotificationRequest {
     var source = "Cheers"
     var attention = false
     var noHistory = false
+    var localOnly = false
     var keepHistory = false
     var progress: Int?
     var onClick: [String]?
@@ -31,7 +33,8 @@ struct NotificationRequest {
     var entry: Entry {
         Entry(source: source, title: historyTitle ?? title, message: message, subtitle: subtitle,
               thread: thread, replacement: identifier, attention: attention, progress: progress,
-              url: openURL, reveal: revealPath, preview: previewPath ?? imagePath, onClick: onClick)
+              url: openURL, sharedLink: sharedLink, reveal: revealPath,
+              preview: previewPath ?? imagePath, onClick: onClick)
     }
 }
 
@@ -151,7 +154,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         if prefs.record && !request.noHistory {
             do {
                 guard let store else { throw InboxError("Cannot open Inbox.") }
-                try store.insert(item, keepHistory: request.keepHistory)
+                try store.insert(item, keepHistory: request.keepHistory, localOnly: request.localOnly)
             } catch { fputs("Cheers could not save this notification. \(error)\n", stderr) }
         }
     }

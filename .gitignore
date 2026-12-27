@@ -4,6 +4,17 @@
 # Build artifacts
 build/
 .build/
+/target/
 
-# Python
-__pycache__/
+# Local pairing, keys and Inbox data
+connection.json
+pairing*.json
+*.sqlite3*
+*.key
+*.p8
+*.p12
+*.mobileprovision
+*.pem
+ship.env
+.env
+.env.local

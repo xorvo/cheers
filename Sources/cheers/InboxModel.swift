@@ -14,6 +14,12 @@ final class InboxModel: ObservableObject {
   @Published var filter: InboxFilter = .all { didSet { selected = nil } }
   @Published var search = "" { didSet { selected = nil } }
   @Published var source: String? { didSet { selected = nil } }
+  @Published var device: String? { didSet { selected = nil } }
+  @Published var connected: SharedDevice?
+  @Published var pending = 0
+  @Published var syncing = false
+  @Published var syncFailure: String?
+  @Published var lastSync: Date?
   @Published var selected: String?
   @Published var settings = false
   @Published var demo = false
@@ -36,7 +42,9 @@ final class InboxModel: ObservableObject {
 
   var visible: [Entry] {
     items.filter { item in
-      guard item.matches(search), source == nil || item.source == source else { return false }
+      guard device == nil || (item.deviceID ?? "") == device,
+        item.matches(search), source == nil || item.source == source
+      else { return false }
       switch filter {
       case .all: return true
       case .attention: return item.needsAttention
@@ -45,6 +53,49 @@ final class InboxModel: ObservableObject {
       }
     }
   }
+  var devices: [SharedDevice] {
+    var names = [String: String]()
+    for item in items { names[item.deviceID ?? ""] = item.deviceName ?? "Local only" }
+    if let connected { names[connected.id] = connected.name }
+    return names.map { SharedDevice(id: $0.key, name: $0.value) }.sorted { $0.name < $1.name }
+  }
+  var syncStatus: String {
+    if syncing { return "Syncing…" }
+    if let syncFailure { return syncFailure }
+    if pending > 0 { return "\(pending) pending" }
+    if let lastSync { return "Synced at " + lastSync.formatted(date: .omitted, time: .standard) }
+    return "Waiting to sync"
+  }
+
+  func syncNow() {
+    guard connected != nil, !demo, !syncing else { return }
+    performCloud(reloadAfter: false) { try CloudSync.run() }
+  }
+
+  func performCloud(reloadAfter: Bool = true, _ work: @escaping () throws -> Void) {
+    guard !syncing, !demo else { return }
+    syncing = true
+    DispatchQueue.global(qos: .utility).async {
+      let result = Result { try work() }
+      DispatchQueue.main.async {
+        self.syncing = false
+        switch result {
+        case .success:
+          self.syncFailure = nil
+          // Merges already post a store change. Unchanged polls need no reload.
+          if reloadAfter {
+            self.reload()
+          } else if let db = self.db {
+            self.pending = (try? db.pendingCount()) ?? self.pending
+          }
+          self.lastSync = Date()
+        case .failure(let failure):
+          self.syncFailure = failure.localizedDescription
+        }
+      }
+    }
+  }
+
   var sources: [String] {
     Set(items.map(\.source)).union(prefs.sounds.keys).union(prefs.muted).union([
       "Cheers", "aw", "Run",
@@ -55,6 +106,7 @@ final class InboxModel: ObservableObject {
     search = ""
     searchVisible = false
     source = nil
+    device = nil
     filter = .all
     error = nil
     if mode == "demo" {
@@ -73,6 +125,14 @@ final class InboxModel: ObservableObject {
       guard let db else { return }
       items = try db.entries()
       prefs = try db.preferences()
+      let current = try db.sharedDevice()
+      if current != connected {
+        syncFailure = nil
+        lastSync = nil
+        connected = current
+      }
+      pending = try db.pendingCount()
+      if let device, !devices.contains(where: { $0.id == device }) { self.device = nil }
       if let source, !sources.contains(source) { self.source = nil }
     } catch { self.error = error.localizedDescription }
     didChange()

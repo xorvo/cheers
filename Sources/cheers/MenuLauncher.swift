@@ -2,8 +2,8 @@ import AppKit
 import SwiftUI
 
 enum MenuLauncher {
-  static let identifier = "com.xorvo.cheers.inbox"
-  static let show = Notification.Name("com.xorvo.cheers.showInbox")
+  static let identifier = CheersProfile.identifier + ".inbox"
+  static let show = Notification.Name(CheersProfile.identifier + ".showInbox")
 
   static func launch(_ mode: String) throws {
     if NSRunningApplication.runningApplications(withBundleIdentifier: identifier).isEmpty {
@@ -13,7 +13,7 @@ enum MenuLauncher {
       }
       let process = Process()
       process.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-      process.arguments = ["-g",app.path,"--args",mode]
+      process.arguments = ["-g", app.path, "--args", mode]
       try process.run()
       process.waitUntilExit()
       guard process.terminationStatus == 0 else {
@@ -62,6 +62,10 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
       self, selector: #selector(toggle), name: InboxShortcut.pressed, object: nil)
     model.reload()
     model.applyShortcut()
+    model.syncNow()
+    let timer = Timer(timeInterval: 10, repeats: true) { [weak self] _ in self?.model.syncNow() }
+    timer.tolerance = 2
+    RunLoop.main.add(timer, forMode: .common)
     let mode = CommandLine.arguments.dropFirst().first ?? "inbox"
     // The system menu bar lays out new status items after application launch.
     // Wait for that animation before anchoring the first transient popover.
@@ -73,7 +77,10 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   }
 
   @objc private func changed(_ note: Notification) {
-    DispatchQueue.main.async { self.model.reload() }
+    DispatchQueue.main.async {
+      self.model.reload()
+      if self.model.pending > 0 { self.model.syncNow() }
+    }
   }
   @objc private func show(_ note: Notification) {
     let mode = note.object as? String ?? "inbox"
@@ -132,7 +139,9 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private func refreshIcon() {
     let count = model.items.filter { !$0.read }.count
     let attention = model.items.filter(\.needsAttention).count
-    let label = "Cheers, \(count) unread, \(attention) need attention"
+    let label =
+      (CheersProfile.preview ? "Cheers Preview" : "Cheers")
+      + ", \(count) unread, \(attention) need attention"
     status.button?.toolTip = label
     status.button?.setAccessibilityLabel(label)
     status.button?.image = Self.glyph(unread: count > 0, attention: attention > 0)

@@ -31,6 +31,9 @@ struct Run: ParsableCommand {
     @Option(name: .long, help: "Sound for failure. (default: Failure, bundled)")
     var soundFailure: String = "Failure"
 
+    @Flag(help: "Keep the result on this Mac.") var localOnly = false
+    @Flag(help: "Skip both local and shared history.") var noHistory = false
+
     @Argument(parsing: .captureForPassthrough,
               help: "The command to run (prefix with -- to be safe with flags).")
     var command: [String]
@@ -70,6 +73,7 @@ struct Run: ParsableCommand {
             message: succeeded ? "✅ Succeeded in \(elapsed)" : "❌ Failed (exit \(status)) in \(elapsed)",
             sound: SoundLibrary.resolve(succeeded ? soundSuccess : soundFailure, warnUnknown: false),
             openURL: open, source: "Run", attention: !succeeded,
+            noHistory: noHistory, localOnly: localOnly,
             historyTitle: title ?? (command[0] as NSString).lastPathComponent
         )
         try notifier.send(request)

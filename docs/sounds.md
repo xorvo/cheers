@@ -24,8 +24,8 @@ a particular command, use `cheers run --sound-success Bloom --sound-failure Knoc
 
 ## Rendering and comparison
 
-`scripts/make_sounds.py` synthesizes the cues from scratch with Python's
-standard library. Each instrument has its own overtones and decay times.
+`scripts/make_sounds.swift` synthesizes the cues from scratch with Swift’s
+Foundation framework. Each instrument has its own overtones and decay times.
 Short reflections, a little pitch movement and filtered noise give the
 notes texture. The renderer balances the loudest 100 ms of each cue,
 limits peaks and fades the tail to silence. It writes 44.1 kHz mono
@@ -34,12 +34,13 @@ limits peaks and fades the tail to silence. It writes 44.1 kHz mono
 ```bash
 just sounds
 just play-sounds
-python3 scripts/sound_gallery.py build/sounds.html
+swift scripts/sound_gallery.swift build/sounds.html
 open build/sounds.html
 ```
 
-The gallery embeds the audio and works offline. Create the output directory
-first if needed. To add comparison buttons, pass `--compare /path/to/old/Sounds`
+To render into a scratch directory, run `swift scripts/make_sounds.swift build/audition`.
+The gallery embeds the audio and works offline. It creates the output directory
+if needed. To add comparison buttons, pass `--compare /path/to/old/Sounds`
 with the previous mono AIFF files. The page attenuates louder originals for
 comparison. The source files stay unchanged.
 
@@ -67,5 +68,5 @@ cp MySound.aiff ~/Library/Sounds/
 cheers "Custom!" --sound MySound
 ```
 
-To add a new bundled sound, register the design in `scripts/make_sounds.py`
-and `scripts/sound_gallery.py`, run `just sounds`, and commit the new `.aiff`.
+To add a new bundled sound, register the design in `scripts/make_sounds.swift`
+and `scripts/sound_gallery.swift`, run `just sounds`, and commit the new `.aiff`.
