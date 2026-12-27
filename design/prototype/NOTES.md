@@ -134,7 +134,7 @@ When should the low note come through relative to the brush? Run `rounds/10/rend
 | D | Brush | Round 09 D, unchanged |
 | E | Float | F3 gradually emerges under the brush without a distinct hammer attack |
 
-Decision pending.
+**Approved in round 10 — A, [Octave](rounds/10/A.wav).** Play this 328 ms F3 piano cue when the dismissal commits. It is one octave below the approved F4 opening cue, Felt, and identical to round 09 A. This sign-off closes the dismissal review.
 
 ## Subsequent reviews
 
