@@ -15,7 +15,7 @@ The [installer](../scripts/install.sh) selects `cheers-linux-x86_64` or `cheers-
 For a specific version, download and inspect the script before running it.
 
 ```sh
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.0/install.sh -o install.sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh -o install.sh
 cat install.sh
 sh install.sh
 ```

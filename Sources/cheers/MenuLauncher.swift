@@ -105,7 +105,10 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         return self.model.handle(event) ? nil : event
       }
     }
-    popover.contentViewController?.view.window?.makeKey()
+    guard let window = popover.contentViewController?.view.window else { return }
+    window.makeKey()
+    // Start on the window so the filter shows its focus ring only after keyboard navigation.
+    if !model.settings { window.makeFirstResponder(nil) }
   }
   func popoverDidClose(_ notification: Notification) {
     if let monitor {

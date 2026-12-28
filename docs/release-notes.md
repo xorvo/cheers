@@ -1,10 +1,6 @@
-Cheers 3.3.0 brings **Queue** to the [Mac menu bar Inbox](https://github.com/xorvo/cheers/blob/v3.3.0/docs/inbox.md). See the [light](https://github.com/xorvo/cheers/blob/v3.3.0/docs/inbox-light.png) and [dark](https://github.com/xorvo/cheers/blob/v3.3.0/docs/inbox-dark.png) layouts.
+Cheers 3.3.1 fixes the blue outline around the filter heading when you open the [Mac menu bar Inbox](https://github.com/xorvo/cheers/blob/v3.3.1/docs/inbox.md). The heading now shows its focus ring when you navigate to it with the keyboard. Search and keyboard shortcuts still work as before.
 
-- Click the heading to filter by device or source. The raised count includes all matching notifications. Find **Unread** and **Saved** in the footer, and grouping options under **…**.
-- **Clicking a row now opens details and marks it read.** Choose the action there, or select a row with the arrow keys and press Return to run its local action directly. Banner clicks still work as before.
-- Hover to mark read or unread, save, or dismiss on this Mac. Dismissed items leave the menu bar count and stay in history. Choose **Undo** within five seconds, or restore them later from **… → Dismissed**. Removing a shared item still deletes it on all paired devices after confirmation.
-
-The Linux client and server share the release number. Their behavior is unchanged, and existing installations need no upgrade for Queue.
+The Linux client and server share the patch version. Their behavior is unchanged, so existing installations need no upgrade for this fix.
 
 ### macOS 13 or newer
 
@@ -21,10 +17,10 @@ cheers inbox
 
 ```sh
 # Client
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.0/install.sh | sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh | sh
 
 # Server
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.0/install.sh | sh -s -- server
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh | sh -s -- server
 ```
 
-The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.3.0/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.3.0/linux/README.md).
+The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.3.1/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.3.1/linux/README.md).
