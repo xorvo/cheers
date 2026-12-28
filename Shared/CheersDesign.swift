@@ -1,4 +1,4 @@
-// Generated from design/tokens.json v1.1.0 by design/generate.swift.
+// Generated from design/tokens.json v1.2.0 by design/generate.swift.
 import Foundation
 
 enum CheersDesign {
@@ -29,6 +29,7 @@ enum CheersDesign {
     static let progress: CGFloat = 2
     static let rowPadding: CGFloat = 16
     static let source: CGFloat = 16
+    static let swipeAction: CGFloat = 86
     static let title: CGFloat = 27
   }
   enum Motion {

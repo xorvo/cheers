@@ -1,4 +1,4 @@
-/* Generated from design/tokens.json v1.1.0 by design/generate.swift. */
+/* Generated from design/tokens.json v1.2.0 by design/generate.swift. */
 :root {
   --color-accent: #C1FC4C;
   --color-canvas: #080908;
@@ -24,6 +24,7 @@
   --size-progress: 2px;
   --size-rowPadding: 16px;
   --size-source: 16px;
+  --size-swipeAction: 86px;
   --size-title: 27px;
   --motion-detail: 0.29s;
   --motion-press: 0.07s;

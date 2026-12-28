@@ -89,6 +89,11 @@ final class GestureFeedback: ObservableObject {
     play(event, level: Self.soundLevel(in: .standard), haptics: Self.hapticsEnabled(in: .standard))
   }
 
+  func swipeThreshold() {
+    guard Self.hapticsEnabled(in: .standard) else { return }
+    UISelectionFeedbackGenerator().selectionChanged()
+  }
+
   func previewHaptic() { play(.open, level: 0, haptics: true) }
 
   func playSound(_ event: Event) {

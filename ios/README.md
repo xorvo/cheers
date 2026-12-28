@@ -40,8 +40,8 @@ Send a web address from a paired computer with `cheers send --link https://examp
 
 **All** counts notifications still on this iPhone’s main screen, including ones you’ve read. Tap the heading to filter by one device or source. Tap **×** to return to All. Find search, saved items, attention and unread filters under **…**.
 
-- Swipe right to dismiss on this iPhone. Tap **Undo** or open **… → Dismissed** and swipe right to restore. Dismissal leaves read status and other devices alone. Replacements appear as new items.
-- Swipe left to mark read or unread across devices, or mute the source on this phone.
+- Swipe a little to the right and tap **Dismiss**, or pull until the lime edge appears and release. Pull back before releasing to cancel. Tap **Undo** or open **… → Dismissed** and swipe right to restore. Dismissal affects only this iPhone and preserves read status. Replacements appear as new items.
+- Swipe left and tap **Read** or **Unread** to change read status across devices. **Mute** or **Unmute** changes alerts for that source on this iPhone. A long left swipe still requires a tap. Tap the notification area to close the panels. VoiceOver users can also use the row’s Actions rotor.
 - Tap a row to read it everywhere. The detail screen also lets you save or unsave it. **Delete everywhere** asks for confirmation before removing the shared item.
 
 Under **… → Settings → Interactions**, open **Preview gestures** to try the six sound and haptic pairings without changing your inbox. Try **Restore** for two taps following the rising notes, then **Reveal filters** for a small tap and a lower landing. Turn off either **Haptics** or **Gesture sounds** to try the other on its own.

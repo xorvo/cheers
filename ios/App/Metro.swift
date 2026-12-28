@@ -78,17 +78,18 @@ struct GestureSettings: View {
   }
 }
 
-// Let native buttons own cancellation when scrolling or exposing swipe actions.
+// Clear the press highlight as soon as a row drag takes over.
 // An active navigation row stays visible beneath the incoming detail page.
 struct MetroPressStyle: ButtonStyle {
   var opening = false
+  var dragging = false
   var inset: CGFloat = 0
   var compact = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.isEnabled) private var enabled
 
   func makeBody(configuration: Configuration) -> some View {
-    let active = configuration.isPressed || opening
+    let active = (configuration.isPressed && !dragging) || opening
     configuration.label
       .contentShape(Rectangle())
       .opacity(enabled ? 1 : 0.45)
@@ -102,7 +103,7 @@ struct MetroPressStyle: ButtonStyle {
           .padding(.horizontal, -inset)
           .opacity(active ? 1 : 0)
           .animation(
-            active || reduceMotion ? nil : .easeOut(duration: Metro.Motion.release), value: active
+            active || dragging || reduceMotion ? nil : .easeOut(duration: Metro.Motion.release), value: active
           )
           .allowsHitTesting(false)
       }

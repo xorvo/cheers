@@ -12,6 +12,7 @@ struct InboxView: View {
   @FocusState private var focused: Bool
   @State private var settings = false
   @State private var openingID: String?
+  @State private var revealed: QueueSwipe.Reveal?
   @State private var undo: Undo?
 
   private struct Undo: Identifiable {
@@ -31,6 +32,7 @@ struct InboxView: View {
     NavigationStack(path: $inbox.path) {
       VStack(spacing: 0) {
         QueueHeader(filter: filter, count: visible.count, pending: inbox.pending, choosing: choosing) {
+          revealed = nil
           if !choosing { feedback.play(.reveal) }
           withAnimation(animation) {
             choosing.toggle()
@@ -60,7 +62,7 @@ struct InboxView: View {
       .navigationTitle(filter.title)
       .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: String.self) { id in
-        DetailView(inbox: inbox, id: id, changeVisibility: changeVisibility)
+        DetailView(inbox: inbox, id: id) { _ = changeVisibility($0, $1) }
       }
       // Ensure even a very fast tap gets a visible frame before the push.
       // An incoming alert or cancelled task takes precedence over a queued tap.
@@ -73,6 +75,7 @@ struct InboxView: View {
       }
       .onChange(of: inbox.path) { _, path in
         if !path.isEmpty {
+          revealed = nil
           openingID = nil
           settings = false
           choosing = false
@@ -80,6 +83,8 @@ struct InboxView: View {
           undo = nil
         }
       }
+      .onChange(of: query) { revealed = nil }
+      .onChange(of: settings) { revealed = nil }
       .sheet(isPresented: $settings) { ConnectionView(inbox: inbox) }
     }
     .environmentObject(feedback)
@@ -97,6 +102,7 @@ struct InboxView: View {
         }
       }
       Button("Search notifications", image: .softSearch) {
+        revealed = nil
         choosing = false
         searching = true
         focused = true
@@ -126,7 +132,7 @@ struct InboxView: View {
       SoftIcon(.softSearch, size: 20)
       TextField("Search notifications", text: $query).focused($focused)
         .autocorrectionDisabled().textInputAutocapitalization(.never)
-      Button("Cancel", action: endSearch).frame(minHeight: Metro.Size.hitTarget)
+      queueCommand("Cancel", action: endSearch)
     }
     .padding(.horizontal, Metro.Size.inset)
     .onAppear { focused = true }
@@ -138,10 +144,20 @@ struct InboxView: View {
     query = ""
   }
 
+  private func queueCommand(_ title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title).multilineTextAlignment(.leading)
+        .frame(minHeight: Metro.Size.hitTarget)
+    }
+    .foregroundStyle(Metro.accent)
+    .buttonStyle(MetroPressStyle(inset: 4, compact: true))
+  }
+
   private func select(_ next: InboxFilter) {
     if next != filter { feedback.play(.filter) }
     withAnimation(reduceMotion ? nil : .easeOut(duration: Metro.Motion.selection)) {
       endSearch()
+      revealed = nil
       filter = next
       choosing = false
       undo = nil
@@ -153,11 +169,11 @@ struct InboxView: View {
       if let error = inbox.error {
         VStack(alignment: .leading, spacing: 8) {
           Label(error, systemImage: "icloud.slash").font(.footnote)
-          Button("Retry sync") { Task { await inbox.refresh() } }.disabled(inbox.syncing)
+          queueCommand("Retry sync") { Task { await inbox.refresh() } }.disabled(inbox.syncing)
         }.padding(.horizontal, Metro.Size.inset).queueRow()
       }
       if case .failed = push.status {
-        Button("Alert settings haven’t synced. Open Settings") { settings = true }
+        queueCommand("Alert settings haven’t synced. Open Settings") { settings = true }
           .font(.footnote).padding(.horizontal, Metro.Size.inset).queueRow()
       }
       if rows.isEmpty {
@@ -165,7 +181,7 @@ struct InboxView: View {
           Text(searching ? "No matches" : filter == .dismissed ? "Nothing dismissed" : "All clear")
             .font(.title.weight(.light))
           if filter != .all || !query.isEmpty {
-            Button("Show all notifications") { select(.all) }
+            queueCommand("Show all notifications") { select(.all) }
           } else {
             Text("New notifications will appear here.").foregroundStyle(Metro.secondary)
           }
@@ -176,52 +192,48 @@ struct InboxView: View {
       }
     }
     .listStyle(.plain).scrollContentBackground(.hidden).scrollDismissesKeyboard(.interactively)
-    .refreshable { await inbox.refresh() }
+    .refreshable {
+      revealed = nil
+      await inbox.refresh()
+    }
   }
 
   private func notification(_ row: SharedItem) -> some View {
     let muted = inbox.notifications.mutedSources.contains(row.source)
     let restoring = filter == .dismissed
-    return Button {
-      guard openingID == nil, inbox.path.isEmpty else { return }
-      openingID = row.id
-      feedback.play(.open)
-    } label: {
-      NotificationRow(item: row, filter: filter, muted: muted)
-    }
-    .buttonStyle(MetroPressStyle(opening: openingID == row.id || inbox.path.first == row.id))
-    .queueRow()
-    .swipeActions(edge: .leading) {
-      Button(
-        restoring ? "Restore" : "Dismiss",
-        image: restoring ? .softRestore : .softDismiss
-      ) {
-        changeVisibility(row.id, !restoring)
-      }.tint(Metro.dismiss)
-    }
-    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-      Button { changeMute(row.source) } label: {
-        Label { Text(muted ? "Unmute" : "Mute") } icon: {
-          if muted { Image(systemName: "bell") } else { Image(.softMute) }
-        }
-      }.tint(Metro.mute).disabled(!inbox.notifications.canToggleMute(row.source))
-      Button(row.read ? "Unread" : "Read", image: row.read ? .softUnread : .softRead) {
+    return QueueSwipeRow(
+      id: row.id, revealed: $revealed,
+      opening: openingID == row.id || inbox.path.first == row.id,
+      restoring: restoring, read: row.read, muted: muted,
+      canMute: inbox.notifications.canToggleMute(row.source),
+      open: {
+        guard openingID == nil, inbox.path.isEmpty else { return }
+        openingID = row.id
+        feedback.play(.open)
+      },
+      changeVisibility: { changeVisibility(row.id, !restoring) },
+      changeRead: {
         inbox.edit(SharedChange(kind: "patch", id: row.id, read: !row.read))
         feedback.play(.action)
         showUndo(row.read ? "Marked as unread" : "Marked as read") {
           inbox.edit(SharedChange(kind: "patch", id: row.id, read: row.read))
         }
-      }.tint(Metro.track)
+      },
+      changeMute: { changeMute(row.source) }
+    ) {
+      NotificationRow(item: row, filter: filter, muted: muted)
     }
+    .queueRow()
   }
 
-  private func changeVisibility(_ id: String, _ dismissing: Bool) {
+  private func changeVisibility(_ id: String, _ dismissing: Bool) -> Bool {
     withAnimation(animation) {
-      guard inbox.setDismissed(dismissing, id: id) else { return }
+      guard inbox.setDismissed(dismissing, id: id) else { return false }
       feedback.play(dismissing ? .dismiss : .restore)
       showUndo(dismissing ? "Dismissed" : "Restored", feedback: dismissing ? .restore : .dismiss) {
         inbox.setDismissed(!dismissing, id: id)
       }
+      return true
     }
   }
 

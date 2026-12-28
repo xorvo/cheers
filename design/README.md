@@ -12,7 +12,7 @@ On hover or keyboard selection, replace the age with Soft read, save and dismiss
 
 ## Using the tokens
 
-[Design tokens](tokens.json) are the source of truth. Version 1.1 has three groups.
+[Design tokens](tokens.json) are the source of truth. Version 1.2 has three groups.
 
 | Group | Representation | How to apply it |
 | --- | --- | --- |
@@ -45,6 +45,18 @@ Use **Cue** for the app identity and **Soft** outlines for interface icons. The 
 **Press feedback.** Light the full row with `color.pressed` and a three-unit leading edge in `color.accent`. Keep the text, marker and layout still. For fast taps, show the row for 70 ms before opening details. Maintain the highlight during the slide and fade it out over 140 ms on return. Use the same surface for filter choices and detail commands. Compact buttons use the background alone. Cancel on scroll or swipe. With reduced motion, clear the color immediately on release. Copy Link briefly changes to a checkmark and announces success to screen readers. Try pressing a row in the [specimen](index.html).
 
 **Actions.** Open a row to read its details. Open a web link only on an explicit action. A right swipe dismisses locally and offers Undo. Restore older items from Dismissed. A left swipe reveals read status and source mute actions. Muting suppresses future alerts on that phone while the source stays in the queue. Confirm deletion separately because it affects all paired devices.
+
+### Swipe panels
+
+Treat each action as part of the row. Fill the entire row height with square corners, zero gutters, and no floating button shapes. Center a 24-unit Soft icon above a 14-unit label with 5 units of space. Start at `size.swipeAction` (86 units) per action. Scale with text while keeping two actions within 70% of the row and each touch target at least 44 units wide.
+
+| Gesture | Revealed surface | On release |
+| --- | --- | --- |
+| Short right drag | Dismiss or Restore on `color.dismiss` | Leave the panel open for a tap |
+| Long right drag | Expand the green panel and mark its moving edge with lime | Commit only if still past the threshold |
+| Left drag | Read or Unread on `color.track`, then Mute or Unmute on `color.mute` | Always require a tap to change state |
+
+Track horizontal movement directly. Arm the right action at the greater of 38% of the row or 1.5 action widths. Give a subtle haptic at the threshold if enabled. Play the gesture sound only on commit. Keep vertical scrolling and pull-to-refresh available. Tapping a row with a panel open closes the panel. Closing a left panel cannot dismiss the row. Respect Reduce Motion for settling and expose all available commands to VoiceOver on the closed row.
 
 ## Motion and feedback
 
