@@ -46,11 +46,29 @@ cheers cloud sync
 
 Run `cheers history --saved` on Linux. The item should be saved and marked read. Reading resolves attention. Saving protects the snapshot from future replacements, even after you unsave it.
 
+## Ask a question
+
+Upgrade and restart the server first. Use Cheers 3.4 or newer on Mac or Linux and the iPhone build with replies. Older clients can read the question as a notification. Asking and answering require a live connection. Replies never enter the offline edit queue.
+
+```sh
+if answer=$(cheers ask --source Agent --choices "Yes,No" --timeout 120 "Run tests?"); then
+  if [ "$answer" = Yes ]; then make test; fi
+fi
+cheers ask --source Agent "What should I name this branch?"
+```
+
+Run the command from the agent and keep it alive. A notification hook that ignores stdout cannot pass the answer back to a session. Questions go straight to the shared server and use the normal attention push settings. Desktop Inboxes receive them silently. Open the item on iPhone or Mac and choose a button or type a single line and press **Send reply**. On Linux or Mac, use `cheers cloud sync`, `cheers history` and `cheers reply ITEM_UUID "my branch"`.
+
+- Supply up to eight distinct comma-separated choices (80 UTF-8 bytes each). Omit `--choices` for free text up to 4,096 UTF-8 bytes. Avoid secrets. The server stores the answer with the question until deletion or retention cleanup. Only the original device can fetch the text.
+- The first valid reply wins across paired devices. Treat answers as user input. Compare choices explicitly and never evaluate an answer as a command. Opening, reading, saving or dismissing an item cannot answer it.
+- `ask` writes the question UUID to stderr and prints only the answer to stdout. Both Yes and No exit 0. Cancellation or deletion exits 2 and timeout exits 3. The default is 300 seconds, adjustable from 1 to 86,400. A network interruption may delay the final status check.
+- Press Ctrl-C or use `cheers cancel ITEM_UUID` on the sending device to cancel. If the sender is killed or loses connectivity, the server still enforces the deadline.
+
 ## Attach a link
 
 Use `--link` to share a web address. In the Mac row menu, choose the destination. On iPhone, tap the alert to review the item and choose **Open in Browser** or copy the link. Each paired device receives the complete URL, including its query. Keep credentials out of links and text. For LAN addresses, the phone needs a route to the destination.
 
-Mac `--open` targets, executable actions, previews and interactive replies stay on the originating device. On Linux, `--open` is an alias for `--link`. If you used earlier development builds, update the server and all Linux clients before sharing links.
+Mac `--open` targets, executable actions, previews and local banner `--reply` responses stay on the originating device. On Linux, `--open` is an alias for `--link`. If you used earlier development builds, update the server and all Linux clients before sharing links.
 
 ## Data and privacy
 

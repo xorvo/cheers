@@ -50,6 +50,17 @@ Reusing the same source and ID updates the unsaved item. The `--attention` flag 
 | Keep each result when reusing an ID | `--keep-history` |
 | Inspect the available options on this machine | `cheers send --help` |
 
+## Ask from an agent
+
+Pair with a [shared Inbox](docs/shared-inbox.md#ask-a-question) running server 3.4 or newer. On Mac or Linux, have the agent run a command and wait for its output.
+
+```sh
+cheers ask --source Codex --choices "Yes,No" --timeout 120 "Run the full test suite?"
+cheers ask --source Codex "What should I name this branch?"
+```
+
+Open the question in the Mac or iPhone Inbox to answer. From either desktop CLI, find the UUID with `cheers history` (on Mac, run `cheers cloud sync` first) and run `cheers reply ITEM_UUID "Yes"`. The first valid answer goes to the waiting command on stdout. Reading or dismissing a question leaves it open. The default timeout is five minutes.
+
 ## More on Mac
 
 ```sh

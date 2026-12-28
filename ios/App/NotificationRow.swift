@@ -66,6 +66,7 @@ struct NotificationRow: View {
           Text("\(progress)%").font(.title3).monospacedDigit().foregroundStyle(Metro.accent)
         }
       }
+      if let question = item.question { QuestionStatus(question: question) }
       if let progress = item.progress {
         ProgressView(value: Double(progress), total: 100).tint(Metro.accent)
           .padding(.top, 6).accessibilityHidden(true)

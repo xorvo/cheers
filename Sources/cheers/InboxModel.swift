@@ -240,6 +240,15 @@ final class InboxModel: ObservableObject {
     return "Waiting to sync"
   }
 
+  @MainActor
+  func reply(to id: String, answer: String) async throws -> QuestionResult {
+    guard !demo, connected != nil else { throw InboxError("Connect to your shared Inbox first.") }
+    let api = try await Task.detached { try CloudSync.questionClient() }.value
+    let result = try await api.question(QuestionRequest(kind: "reply", id: id, answer: answer))
+    syncNow()
+    return result
+  }
+
   func syncNow() {
     guard connected != nil, !demo, !syncing else { return }
     performCloud(reloadAfter: false) { try CloudSync.run() }

@@ -34,6 +34,10 @@ The server needs to receive settings changes before they take effect. While a ch
 
 To test, assign a sound to `CI`, lock the phone and run `cheers send --source CI --attention "Build complete"` on a paired machine. On Mac, keep the menu helper running with Local Network access or run `cheers cloud sync` after sending.
 
+## Answer a question
+
+When an [agent asks a question](../docs/shared-inbox.md#ask-a-question), tap the alert or open **Reply requested** in the queue. Choose a button or type a line and tap **Send reply**. Reading and dismissing leave the question open. The first confirmed reply wins. Connect to your LAN or VPN to send it before the deadline. Replies require server 3.4 or newer and are never queued offline.
+
 ## Use the inbox
 
 Send a web address from a paired computer with `cheers send --link https://example.org/results "Results ready"`. In the detail view, choose **Open in Browser** or **Copy Link**. iOS handles the address using its normal link settings. Older messages with HTTP(S) links in the title, subtitle or body also work. Tapping an alert never launches a web page on its own.

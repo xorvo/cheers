@@ -237,6 +237,75 @@ fn round_trip() {
     mac.run(&["cloud", "sync"]);
     assert!(linux.rows().is_empty());
 
+    for (sender, receiver, choices, answer) in [
+        (&mac, &linux, Some("Yes,No"), "No"),
+        (&linux, &mac, None, "release/東京"),
+    ] {
+        let mut command = Command::new(&sender.executable);
+        command
+            .env("CHEERS_DATA_DIR", &sender.profile)
+            .env("CHEERS_OFFLINE", "0")
+            .args(["ask", "--timeout", "12", "--source", "Bot", "Question?"])
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        if let Some(labels) = choices {
+            command.args(["--choices", labels]);
+        }
+        let mut child = command.spawn().unwrap();
+        let mut line = String::new();
+        BufReader::new(child.stderr.take().unwrap())
+            .read_line(&mut line)
+            .unwrap();
+        let id = line.trim().strip_prefix("Question ").expect(&line);
+        receiver.run(&["cloud", "sync"]);
+        let rows = receiver.rows();
+        assert_eq!(rows[0]["id"], id);
+        assert_eq!(rows[0]["question"]["answered"], false);
+        receiver.run(&["read", id]);
+        receiver.run(&["cloud", "sync"]);
+        assert!(child.try_wait().unwrap().is_none());
+        receiver.run(&["reply", id, answer]);
+        let output = child.wait_with_output().unwrap();
+        assert!(output.status.success());
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!("{answer}\n")
+        );
+        sender.run(&["cloud", "sync"]);
+        assert_eq!(sender.rows()[0]["question"]["answered"], true);
+        sender.run(&["clear", id]);
+        sender.run(&["cloud", "sync"]);
+        receiver.run(&["cloud", "sync"]);
+    }
+
+    for client in [&mac, &linux] {
+        let ask = |timeout: &str| {
+            Command::new(&client.executable)
+                .env("CHEERS_DATA_DIR", &client.profile)
+                .env("CHEERS_OFFLINE", "0")
+                .args(["ask", "--timeout", timeout, "Cancel?"])
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap()
+        };
+        let mut child = ask("10");
+        let mut line = String::new();
+        let mut error = BufReader::new(child.stderr.take().unwrap());
+        error.read_line(&mut line).unwrap();
+        let id = line.trim().strip_prefix("Question ").expect(&line);
+        client.run(&["cancel", id]);
+        let cancelled = child.wait_with_output().unwrap();
+        assert!(cancelled.stdout.is_empty());
+        assert_eq!(cancelled.status.code(), Some(2));
+        let timeout = ask("1").wait_with_output().unwrap();
+        assert!(timeout.stdout.is_empty());
+        assert_eq!(timeout.status.code(), Some(3));
+    }
+    linux.run(&["cloud", "sync"]);
+    linux.run(&["clear", "--all"]);
+    mac.run(&["cloud", "sync"]);
+
     if env::var("CHEERS_TEST_MENU").as_deref() != Ok("1") {
         return;
     }

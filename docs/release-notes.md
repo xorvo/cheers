@@ -1,6 +1,13 @@
-Cheers 3.3.1 fixes the blue outline around the filter heading when you open the [Mac menu bar Inbox](https://github.com/xorvo/cheers/blob/v3.3.1/docs/inbox.md). The heading now shows its focus ring when you navigate to it with the keyboard. Search and keyboard shortcuts still work as before.
+Cheers 3.4.0 lets agents [ask a question](https://github.com/xorvo/cheers/blob/v3.4.0/docs/shared-inbox.md#ask-a-question) and wait for an answer from another device.
 
-The Linux client and server share the patch version. Their behavior is unchanged, so existing installations need no upgrade for this fix.
+```sh
+cheers ask --source Codex --choices "Yes,No" "Run the full test suite?"
+cheers ask --source Codex "What should I name this branch?"
+```
+
+Reply in the Mac menu bar Inbox, the updated iPhone app or with `cheers reply ITEM_UUID "Yes"` on Linux or Mac. Only the first valid reply reaches the waiting command. Read and dismissal actions never count as answers.
+
+**Upgrade and restart your personal server first.** Existing pairings continue to work. Older clients display questions as ordinary notifications. iPhone updates ship separately through internal TestFlight. Local banner actions and text replies work as before.
 
 ### macOS 13 or newer
 
@@ -17,10 +24,10 @@ cheers inbox
 
 ```sh
 # Client
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh | sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.4.0/install.sh | sh
 
 # Server
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh | sh -s -- server
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.4.0/install.sh | sh -s -- server
 ```
 
-The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.3.1/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.3.1/linux/README.md).
+The installer checks the binary against SHA256SUMS and installs to `~/.local/bin`. Installing the server leaves it stopped until you configure it. See the [server guide](https://github.com/xorvo/cheers/blob/v3.4.0/server/README.md) and [client setup](https://github.com/xorvo/cheers/blob/v3.4.0/linux/README.md).

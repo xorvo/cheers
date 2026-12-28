@@ -31,6 +31,11 @@ struct DetailView: View {
               if let subtitle = content.subtitle { Text(subtitle).foregroundStyle(Metro.secondary) }
               if !row.message.isEmpty { Text(content.message).font(.body).lineSpacing(4) }
             }.textSelection(.enabled)
+            if let question = row.question {
+              QuestionView(question: question) { text in
+                try await inbox.reply(to: row.id, answer: text)
+              }.id(row.id).tint(Metro.accent)
+            }
             if let progress = row.progress {
               ProgressView(value: Double(progress), total: 100) {
                 Text("Progress")

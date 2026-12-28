@@ -46,3 +46,20 @@ POST /v1/changes accepts a batch in order (1–100 changes), atomically, returns
 ```
 
 Bulk clear uses a delete with `"ifUnsaved":true` for each item, protecting concurrent saves. Individual deletion is unconditional. A patch includes read, pinned or both. No client should infer a shared delete from local cache expiry. Do not upload pre-connection local history. Remote rows enter history silently.
+
+## Shared questions (3.4+)
+
+Add `questions=1` to the Inbox GET query to receive optional item metadata such as `"question":{"choices":["Yes","No"],"expires":1798200000.5,"answered":false,"cancelled":false}`. Revisions are scoped to the selected representation. Expiry is a Unix timestamp and can pass without a revision change. Legacy snapshots omit this field. Both snapshots and pushes omit reply text.
+
+Send authenticated JSON to `POST /v1/questions` (128 KiB maximum, Content-Length required). Each request is one operation. Questions bypass the offline changes queue.
+
+| Request | Result |
+| --- | --- |
+| `{"kind":"ask","source":"Agent","message":"Run tests?","choices":["Yes","No"],"timeout":300}` | A new attention item and `{"id":"uuid","state":"pending"}`. Use an empty array for free text. Each ask creates a fresh question. |
+| `{"kind":"reply","id":"uuid","answer":"Yes"}` | Any paired device can answer once before expiry. Only the winning submission returns `"accepted":true`. |
+| `{"kind":"status","id":"uuid"}` | Only the sender can poll for state and receive the `answer` when answered. |
+| `{"kind":"cancel","id":"uuid"}` | Only the sender can cancel a pending question. Success includes `"accepted":true`. |
+
+Success returns HTTP 200 with `id` and one of `pending`, `answered`, `cancelled`, `expired` or `removed` in `state`. A late or duplicate reply returns the terminal state without acceptance. Unknown or deleted IDs return `removed`. Invalid requests return 400 and unauthorized requests return 401. An older server returns 404.
+
+The server assigns the deadline from a timeout of 1–86,400 seconds. Provide a nonblank source of up to 256 UTF-8 bytes, a nonblank message within the item limit and up to eight distinct trimmed choices of 1–80 bytes. Choices must match exactly. Text responses must be nonblank and at most 4,096 bytes. Source, choices and responses exclude control characters. Server storage follows the parent item, including saved items. Reading and answering are independent.

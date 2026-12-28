@@ -256,3 +256,21 @@ final class SharedStoreTests: XCTestCase {
     XCTAssertEqual(try db.entries().first?.deviceID, phone.id)
   }
 }
+
+extension SharedStoreTests {
+  func testQuestionChangesIndependentlyOfReadState() throws {
+    let db = try InboxStore(directory: dir)
+    var item = remote
+    let expires = Date.now.timeIntervalSince1970 + 300
+    item.question = SharedQuestion(choices: ["Yes", "No"], expires: expires, answered: false, cancelled: false)
+    try db.connect(snapshot([item]))
+    XCTAssertEqual(try db.entries().first?.question?.historyLabel, "Yes / No")
+    item.read = true
+    try db.merge(snapshot([item], "2"))
+    XCTAssertEqual(try db.entries().first?.question?.answered, false)
+    item.question = SharedQuestion(choices: ["Yes", "No"], expires: expires, answered: true, cancelled: false)
+    try db.merge(snapshot([item], "3"))
+    XCTAssertEqual(try db.entries().first?.question?.historyLabel, "Answered")
+    XCTAssertTrue(try db.pending().isEmpty)
+  }
+}

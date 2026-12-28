@@ -1,4 +1,5 @@
 mod api;
+mod questions;
 mod store;
 #[path = "../../Shared/web_link.rs"]
 mod web_link;
@@ -30,6 +31,12 @@ struct Cli {
 enum Action {
     /// Show a desktop banner and record the notification
     Send(Send),
+    /// Ask paired devices and print the first answer
+    Ask(questions::Ask),
+    /// Answer a shared question by its Inbox UUID
+    Reply { id: String, answer: String },
+    /// Cancel a question sent by this device
+    Cancel { id: String },
     /// List notifications, newest first
     History(Filter),
     /// Mark an item or all items read
@@ -213,6 +220,9 @@ fn run() -> Result<()> {
             first.to_str(),
             Some(
                 "send"
+                    | "ask"
+                    | "reply"
+                    | "cancel"
                     | "history"
                     | "read"
                     | "save"
@@ -248,6 +258,11 @@ fn run() -> Result<()> {
     }
     let mut db = Store::open()?;
     match action {
+        Action::Ask(ask) => return ask.run(db.question_client()?),
+        Action::Reply { id, answer } => {
+            return questions::submit(db.question_client()?, id, Some(answer));
+        }
+        Action::Cancel { id } => return questions::submit(db.question_client()?, id, None),
         Action::Send(message) => {
             if !db.send(message)? {
                 return Ok(());

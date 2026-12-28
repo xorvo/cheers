@@ -41,3 +41,10 @@ CREATE TRIGGER IF NOT EXISTS unsubscribe_on_revoke
 AFTER UPDATE OF digest ON devices WHEN NEW.digest IS NULL BEGIN
     DELETE FROM push_devices WHERE device=NEW.id;
 END;
+
+-- Keep replies out of inbox snapshots. Only the asking device can poll for text.
+CREATE TABLE IF NOT EXISTS questions (
+    item TEXT PRIMARY KEY REFERENCES inbox(id) ON DELETE CASCADE,
+    choices TEXT NOT NULL, expires REAL NOT NULL,
+    answer TEXT, cancelled INTEGER NOT NULL DEFAULT 0
+);

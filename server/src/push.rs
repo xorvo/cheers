@@ -493,7 +493,7 @@ mod tests {
         alert["item"]["attention"] = true.into();
         s.submit(&[alert]);
         s.empty();
-        let snapshot = store::transact(&mut s.db, &s.phone, Request::Snapshot(None))
+        let snapshot = store::transact(&mut s.db, &s.phone, Request::Snapshot(None, false))
             .unwrap()
             .unwrap();
         assert_eq!(snapshot["items"][0]["source"], "CI");

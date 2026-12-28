@@ -3,6 +3,7 @@ import SwiftUI
 protocol InboxTransport {
   func fetch(revision: String?) async throws -> SharedSnapshot?
   func send(_ changes: [SharedChange]) async throws
+  func question(_ command: QuestionRequest) async throws -> QuestionResult
 }
 extension SharedAPI: InboxTransport {}
 
@@ -20,7 +21,7 @@ final class Inbox: ObservableObject {
   private let makeClient: (SharedConnection) throws -> InboxTransport
   private let file: QueueFile
   private var api: InboxTransport?
-  private var alertDuringSync = false
+  private var refreshAfterSync = false
   var items: [SharedItem] { queue?.visible ?? [] }
   var dismissedIDs: Set<String> { queue?.dismissedIDs ?? [] }
   var pending: Int { queue?.pending.count ?? 0 }
@@ -140,11 +141,21 @@ final class Inbox: ObservableObject {
     }
   }
 
+  func reply(to id: String, answer: String) async throws -> QuestionResult {
+    guard let api, let device = pairing?.device, items.contains(where: { $0.id == id && $0.question != nil })
+    else { throw SharedAPIError("Question unavailable.") }
+    let result = try await api.question(QuestionRequest(kind: "reply", id: id, answer: answer))
+    if pairing?.device == device {
+      if syncing { refreshAfterSync = true } else { Task { await refresh() } }
+    }
+    return result
+  }
+
   func openAlert(_ id: String?) {
     guard pairing != nil else { return }
     if let id { path = [id] }
     // A request that started before this push may return an older snapshot.
-    if syncing { alertDuringSync = true } else { Task { await refresh() } }
+    if syncing { refreshAfterSync = true } else { Task { await refresh() } }
   }
 
   // Send a stable prefix. Only retire acknowledged operations once the
@@ -154,8 +165,8 @@ final class Inbox: ObservableObject {
     syncing = true
     defer {
       syncing = false
-      if alertDuringSync {
-        alertDuringSync = false
+      if refreshAfterSync {
+        refreshAfterSync = false
         Task { await refresh() }
       }
     }

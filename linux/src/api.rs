@@ -98,6 +98,24 @@ pub struct Item {
     pub thread: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub question: Option<Question>,
+}
+
+#[derive(Serialize, Deserialize)]
+pub struct Question {
+    pub choices: Vec<String>,
+    pub expires: f64,
+    pub answered: bool,
+    pub cancelled: bool,
+}
+
+#[derive(Deserialize)]
+pub struct QuestionResult {
+    pub id: String,
+    pub state: String,
+    pub answer: Option<String>,
+    pub accepted: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -181,7 +199,7 @@ impl Client {
     }
 
     pub fn fetch(&self, revision: Option<&str>) -> Result<Option<Snapshot>> {
-        let mut request = self.request("GET", "/v1/inbox");
+        let mut request = self.request("GET", "/v1/inbox").query("questions", "1");
         if let Some(revision) = revision {
             request = request.query("revision", revision);
         }
@@ -191,6 +209,22 @@ impl Client {
             200 => Ok(Some(serde_json::from_reader(response.into_reader())?)),
             code => bail!("Server returned HTTP {code}."),
         }
+    }
+
+    pub fn question(&self, body: serde_json::Value) -> Result<QuestionResult> {
+        let response = Self::response(
+            self.request("POST", "/v1/questions")
+                .timeout(Duration::from_secs(5))
+                .send_bytes(&serde_json::to_vec(&body)?),
+        )?;
+        ensure!(response.status() == 200, "Expected a question response.");
+        let result: QuestionResult = serde_json::from_reader(response.into_reader())?;
+        uuid::Uuid::parse_str(&result.id)?;
+        ensure!(
+            body.get("id").is_none_or(|id| id == &result.id),
+            "Unexpected question ID."
+        );
+        Ok(result)
     }
 
     pub fn send(&self, operations: &[String]) -> Result<()> {

@@ -3,6 +3,9 @@ import XCTest
 @testable import Cheers
 
 private struct AlertServer: InboxTransport {
+  func question(_ command: QuestionRequest) async throws -> QuestionResult {
+    throw URLError(.unsupportedURL)
+  }
   var onFetch: @MainActor (String?) throws -> SharedSnapshot?
   func fetch(revision: String?) async throws -> SharedSnapshot? { try await onFetch(revision) }
   func send(_ changes: [SharedChange]) async throws { XCTFail("Unexpected write") }

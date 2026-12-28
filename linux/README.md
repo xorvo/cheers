@@ -15,7 +15,7 @@ The [installer](../scripts/install.sh) selects `cheers-linux-x86_64` or `cheers-
 For a specific version, download and inspect the script before running it.
 
 ```sh
-curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.3.1/install.sh -o install.sh
+curl -fsSL https://github.com/xorvo/cheers/releases/download/v3.4.0/install.sh -o install.sh
 cat install.sh
 sh install.sh
 ```
@@ -70,6 +70,10 @@ cheers cloud sync
 Alternatively, run `cheers cloud connect < pairing.json` with a private JSON object containing `endpoint`, `token` and `pin` strings. An empty pin selects system trust. Plain HTTP is limited to loopback for development. Protect the pairing file like a password and remove it when finished.
 
 Only new sends are shared. Existing local history stays private. SQLite stores the token, local history, cached items and pending changes in `$XDG_STATE_HOME/cheers/linux.sqlite3`, defaulting to `~/.local/state/cheers/linux.sqlite3`. The file is created with owner-only permissions. Set `CHEERS_DATA_DIR` to a private directory for an isolated profile.
+
+## Ask and reply
+
+After pairing with server 3.4 or newer, run `cheers ask --source Agent --choices "Yes,No" "Run tests?"` or `cheers ask "Name this branch"` on a headless or desktop machine. The command waits for the answer and prints it. Use `cheers history` to find an incoming question and `cheers reply ITEM_UUID "Yes"` to answer. See [shared questions](../docs/shared-inbox.md#ask-a-question) for timeouts and cancellation. These operations require a connection and respect `CHEERS_OFFLINE=1`.
 
 ## Use the shared Inbox
 

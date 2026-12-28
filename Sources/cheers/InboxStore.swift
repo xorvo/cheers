@@ -27,6 +27,7 @@ struct Entry: Codable, Identifiable, Equatable {
   var onClick: [String]?
   var deviceID: String?
   var deviceName: String?
+  var question: SharedQuestion?
   var project: String {
     if source == "aw", let separator = title.range(of: " · ") {
       return String(title[..<separator.lowerBound])
@@ -408,7 +409,7 @@ final class InboxStore {
         """, [device.id, device.id])
       try query(
         """
-        UPDATE inbox SET slot=NULL, data=json_remove(data,'$.deviceID','$.deviceName')
+        UPDATE inbox SET slot=NULL, data=json_remove(data,'$.deviceID','$.deviceName','$.question')
         WHERE id IN (SELECT id FROM detached)
         """)
     }
@@ -448,11 +449,12 @@ final class InboxStore {
           throw InboxError("Shared Inbox item origin changed.")
         }
         if local.read == wire.read && local.pinned == wire.pinned
-          && local.deviceName == wire.deviceName
+          && local.deviceName == wire.deviceName && local.question == wire.question
           && (wire.replacement != nil || local.replacement == nil)
         {
           continue
         }
+        local.question = wire.question
         local.read = wire.read
         local.pinned = wire.pinned
         local.deviceName = wire.deviceName
@@ -466,7 +468,7 @@ final class InboxStore {
           replacement: wire.replacement, attention: wire.attention, read: wire.read,
           pinned: wire.pinned, progress: wire.progress,
           sharedLink: SharedWebLink.parse(wire.url)?.absoluteString, deviceID: deviceID,
-          deviceName: wire.deviceName)
+          deviceName: wire.deviceName, question: wire.question)
         // Imported rows do not need local replacement slots. The server
         // resolves replacements and sends a full snapshot. Keep private rows
         // intact even in the event of an ID collision.

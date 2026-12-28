@@ -294,7 +294,8 @@ pub enum Request<'a> {
     Pair,
     Push(&'a [u8], bool),
     Changes(&'a [u8], bool),
-    Snapshot(Option<&'a str>),
+    Snapshot(Option<&'a str>, bool),
+    Question(&'a [u8], bool),
 }
 
 pub fn transact(
@@ -352,6 +353,10 @@ pub fn transact(
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs_f64();
+    let mut result = json!({"ok":true});
+    if let Request::Question(raw, enabled) = request {
+        (result, changed) = question(&tx, &id, &name, raw, enabled, now)?;
+    }
     let expired = tx.execute(
         "DELETE FROM inbox WHERE pinned=0 AND created<?",
         [now - MAX_AGE],
@@ -370,12 +375,18 @@ pub fn transact(
             [],
         )?;
     }
-    let Request::Snapshot(since) = request else {
+    let Request::Snapshot(since, questions) = request else {
         tx.commit()?;
-        return Ok(Some(json!({"ok":true})));
+        return Ok(Some(result));
     };
     let revision: String =
         tx.query_row("SELECT revision FROM state WHERE id=1", [], |r| r.get(0))?;
+    // A client upgrading with a cached legacy revision needs a fresh snapshot.
+    let revision = if questions {
+        format!("q-{revision}")
+    } else {
+        revision
+    };
     if Some(revision.as_str()) == since {
         tx.commit()?;
         return Ok(None);
@@ -383,8 +394,9 @@ pub fn transact(
     let mut items = Vec::new();
     {
         let mut query = tx.prepare(
-            "SELECT i.data,d.id,d.name FROM inbox i JOIN devices d
-                            ON d.id=i.device ORDER BY i.created DESC, i.rowid DESC",
+            "SELECT i.data,d.id,d.name,q.choices,q.expires,q.answer IS NOT NULL,q.cancelled
+                    FROM inbox i JOIN devices d ON d.id=i.device
+                    LEFT JOIN questions q ON q.item=i.id ORDER BY i.created DESC, i.rowid DESC",
         )?;
         let mut rows = query.query([])?;
         while let Some(row) = rows.next()? {
@@ -392,6 +404,12 @@ pub fn transact(
             let mut item: Value = serde_json::from_slice(data).map_err(|_| Failure::Database)?;
             item["deviceID"] = row.get::<_, String>(1)?.into();
             item["deviceName"] = row.get::<_, String>(2)?.into();
+            if questions && let Some(raw) = row.get::<_, Option<String>>(3)? {
+                let choices: Vec<String> =
+                    serde_json::from_str(&raw).map_err(|_| Failure::Database)?;
+                item["question"] = json!({"choices":choices,"expires":row.get::<_,f64>(4)?,
+                    "answered":row.get::<_,bool>(5)?, "cancelled":row.get::<_,bool>(6)?});
+            }
             items.push(item);
         }
     }
@@ -399,4 +417,142 @@ pub fn transact(
     let mut snapshot = json!({"revision":revision,"device":{"id":id,"name":name}});
     snapshot["items"] = Value::Array(items);
     Ok(Some(snapshot))
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+enum Question {
+    Ask {
+        source: String,
+        message: String,
+        choices: Vec<String>,
+        timeout: u32,
+    },
+    Reply {
+        id: String,
+        answer: String,
+    },
+    Status {
+        id: String,
+    },
+    Cancel {
+        id: String,
+    },
+}
+
+// All transitions run inside the same immediate transaction as normal inbox
+// changes. Losing a race is a terminal result, never a retryable outbox edit.
+fn question(
+    db: &Connection,
+    device: &str,
+    name: &str,
+    raw: &[u8],
+    push: bool,
+    now: f64,
+) -> Outcome<(Value, bool)> {
+    let request: Question = serde_json::from_slice(raw).map_err(|_| Failure::Invalid)?;
+    let id = match &request {
+        Question::Ask {
+            source,
+            message,
+            choices,
+            timeout,
+        } => {
+            if !(1..=86400).contains(timeout)
+                || source.trim().is_empty()
+                || source.len() > 256
+                || source.contains(char::is_control)
+                || message.trim().is_empty()
+                || choices.len() > 8
+                || choices.iter().enumerate().any(|(i, c)| {
+                    c.is_empty()
+                        || c.trim() != c
+                        || c.len() > 80
+                        || c.contains(char::is_control)
+                        || choices[..i].contains(c)
+                })
+            {
+                return Err(Failure::Invalid);
+            }
+            let id = Uuid::new_v4().to_string();
+            let expires = now + f64::from(*timeout);
+            let put = json!({"kind":"put","opID":Uuid::new_v4().to_string(),"item":{
+                "id":id,"date":now,"title":"Cheers","source":source,"message":message,
+                "attention":true,"read":false,"pinned":false}});
+            apply(db, device, name, &put, push)?;
+            db.execute(
+                "INSERT INTO questions(item,choices,expires) VALUES(?,?,?)",
+                params![id, json!(choices).to_string(), expires],
+            )?;
+            db.execute(
+                "UPDATE push_jobs SET expires=min(expires,?) WHERE item=?",
+                params![expires.ceil() as i64, id],
+            )?;
+            return Ok((json!({"id":id,"state":"pending"}), true));
+        }
+        Question::Reply { id, .. } | Question::Status { id } | Question::Cancel { id } => id,
+    };
+    if !valid_id(id) {
+        return Err(Failure::Invalid);
+    }
+    let row = db
+        .query_row(
+            "SELECT i.device, q.choices, q.expires, q.answer, q.cancelled
+         FROM questions q JOIN inbox i ON i.id=q.item WHERE q.item=?",
+            [id],
+            |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, f64>(2)?,
+                    r.get::<_, Option<String>>(3)?,
+                    r.get::<_, bool>(4)?,
+                ))
+            },
+        )
+        .optional()?;
+    let Some((owner, choices, expires, answer, cancelled)) = row else {
+        return Ok((json!({"id":id,"state":"removed"}), false));
+    };
+    if owner != device && !matches!(request, Question::Reply { .. }) {
+        return Err(Failure::Unauthorized);
+    }
+    if let Some(answer) = answer {
+        let mut result = json!({"id":id,"state":"answered"});
+        if matches!(request, Question::Status { .. }) {
+            result["answer"] = answer.into();
+        }
+        return Ok((result, false));
+    }
+    if cancelled || now >= expires {
+        return Ok((
+            json!({"id":id,"state":if cancelled {"cancelled"}else{"expired"}}),
+            false,
+        ));
+    }
+    let state = match &request {
+        Question::Reply { answer, .. } => {
+            let labels: Vec<String> =
+                serde_json::from_str(&choices).map_err(|_| Failure::Database)?;
+            if answer.trim().is_empty()
+                || answer.len() > 4096
+                || answer.contains(char::is_control)
+                || (!labels.is_empty() && !labels.contains(answer))
+            {
+                return Err(Failure::Invalid);
+            }
+            db.execute(
+                "UPDATE questions SET answer=? WHERE item=?",
+                params![answer, id],
+            )?;
+            "answered"
+        }
+        Question::Cancel { .. } => {
+            db.execute("UPDATE questions SET cancelled=1 WHERE item=?", [id])?;
+            "cancelled"
+        }
+        _ => return Ok((json!({"id":id,"state":"pending"}), false)),
+    };
+    db.execute("DELETE FROM push_jobs WHERE item=?", [id])?;
+    Ok((json!({"id":id,"state":state,"accepted":true}), true))
 }

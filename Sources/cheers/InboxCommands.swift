@@ -77,7 +77,7 @@ struct History: ParsableCommand {
         let text = [
           item.needsAttention ? "!" : item.read ? " " : "•", item.id,
           item.source + (item.deviceName.map { " · " + $0 } ?? ""), item.title,
-          item.message,
+          item.message + (item.question.map { "  [\($0.historyLabel)]" } ?? ""),
         ].joined(separator: "  ")
         print(text.components(separatedBy: .controlCharacters).joined(separator: " "))
       }

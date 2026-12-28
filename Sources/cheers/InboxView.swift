@@ -382,6 +382,7 @@ private struct InboxRow: View {
             Text("\(progress)%").monospacedDigit().foregroundStyle(readInk)
           }
         }.frame(minHeight: 21)
+        if let question = item.question { QuestionStatus(question: question) }
         if let progress = item.progress {
           Rectangle().fill(track)
             .overlay(alignment: .leading) {
@@ -489,6 +490,11 @@ private struct NotificationDetail: View {
         if let subtitle = item.subtitle { Text(subtitle).foregroundStyle(muted) }
         if !item.message.isEmpty && item.message != item.headline {
           Text(item.message).font(.system(size: 15)).lineSpacing(3)
+        }
+        if let question = item.question {
+          QuestionView(question: question) { text in
+            try await model.reply(to: item.id, answer: text)
+          }.tint(accent).textSelection(.disabled)
         }
         if let thumbnail {
           Image(nsImage: thumbnail).resizable().scaledToFit().frame(maxHeight: 124)

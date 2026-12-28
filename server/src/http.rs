@@ -68,9 +68,9 @@ async fn dispatch(
                 .map_err(|_| S::BAD_REQUEST)?;
             None
         }
-        (&Method::POST, path @ ("/v1/changes" | "/v1/push")) => {
+        (&Method::POST, path @ ("/v1/changes" | "/v1/push" | "/v1/questions")) => {
             // Leave room for the device list, source sound overrides and source mutes.
-            let limit = if path == "/v1/push" {
+            let limit = if path != "/v1/changes" {
                 128 * 1024
             } else {
                 LIMIT
@@ -91,15 +91,20 @@ async fn dispatch(
         }
         _ => return Err(S::NOT_FOUND),
     };
+    let questions = url::form_urlencoded::parse(parts.uri.query().unwrap_or("").as_bytes())
+        .any(|(k, v)| k == "questions" && v == "1");
     let revision = url::form_urlencoded::parse(parts.uri.query().unwrap_or("").as_bytes())
         .find(|(k, _)| k == "revision")
         .map(|(_, v)| v.into_owned());
     tokio::task::spawn_blocking(move || {
         let action = match &payload {
             Some(raw) if parts.uri.path() == "/v1/push" => store::Request::Push(raw, push_enabled),
+            Some(raw) if parts.uri.path() == "/v1/questions" => {
+                store::Request::Question(raw, push_enabled)
+            }
             Some(raw) => store::Request::Changes(raw, push_enabled),
             None if parts.method == Method::POST => store::Request::Pair,
-            None => store::Request::Snapshot(revision.as_deref()),
+            None => store::Request::Snapshot(revision.as_deref(), questions),
         };
         let result = store::transact(
             &mut *db.lock().map_err(|_| S::SERVICE_UNAVAILABLE)?,

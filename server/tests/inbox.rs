@@ -644,3 +644,119 @@ fn push_registration_is_authenticated_and_optional() {
     s.submit(&s.first, &[put()], 200);
     assert_eq!(s.get()["items"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn questions_are_private_first_wins_and_compatible() {
+    let s = Service::start();
+    let ask = |token: &str, body: Value, code| {
+        s.request("/v1/questions", token, Some(&body.to_string()), code)
+    };
+    let mut prompt = json!({"kind":"ask","message":"Run tests?","choices":["Yes","No"],"timeout":60,"source":"Agent"});
+    ask("", prompt.clone(), 401);
+    for choices in [
+        json!(["Yes", "Yes"]),
+        json!([""]),
+        json!(["bad\nchoice"]),
+        json!(["x".repeat(81)]),
+    ] {
+        let mut bad = prompt.clone();
+        bad["choices"] = choices;
+        ask(&s.first, bad, 400);
+    }
+    let id = ask(&s.first, prompt.clone(), 200)["id"].clone();
+    let snapshot = || s.request("/v1/inbox?questions=1", &s.second, None, 200);
+    let legacy = s.get();
+    assert!(legacy["items"][0].get("question").is_none());
+    let initial = snapshot();
+    assert_ne!(legacy["revision"], initial["revision"]);
+    assert_eq!(
+        initial["items"][0]["question"]["choices"],
+        prompt["choices"]
+    );
+    s.submit(
+        &s.second,
+        &[json!({"kind":"patch","opID":Uuid::new_v4().to_string(),"id":id,"read":true})],
+        200,
+    );
+    let status = json!({"kind":"status","id":id});
+    assert_eq!(ask(&s.first, status.clone(), 200)["state"], "pending");
+    ask(&s.second, status.clone(), 401);
+    ask(&s.second, json!({"kind":"cancel","id":id}), 401);
+    ask(
+        &s.second,
+        json!({"kind":"reply","id":id,"answer":"Maybe"}),
+        400,
+    );
+    let reply = |answer: &str| {
+        ask(
+            &s.second,
+            json!({"kind":"reply","id":id,"answer":answer}),
+            200,
+        )
+    };
+    let (a, b) = thread::scope(|scope| {
+        let first = scope.spawn(|| reply("Yes"));
+        let second = scope.spawn(|| reply("No"));
+        (first.join().unwrap(), second.join().unwrap())
+    });
+    assert_ne!(a["accepted"] == true, b["accepted"] == true);
+    assert!(a.get("answer").is_none() && b.get("answer").is_none());
+    assert_eq!(
+        ask(&s.first, status, 200)["answer"],
+        if a["accepted"] == true { "Yes" } else { "No" }
+    );
+    assert_eq!(snapshot()["items"][0]["question"]["answered"], true);
+    assert_ne!(
+        ask(&s.first, json!({"kind":"cancel","id":id}), 200)["accepted"],
+        true
+    );
+    prompt["choices"] = json!([]);
+    let text = ask(&s.first, prompt, 200)["id"].clone();
+    for bad in ["   ", "x\ny", &"x".repeat(4097)] {
+        ask(
+            &s.second,
+            json!({"kind":"reply","id":text,"answer":bad}),
+            400,
+        );
+    }
+    ask(
+        &s.second,
+        json!({"kind":"reply","id":text,"answer":"秘密 branch"}),
+        200,
+    );
+    assert!(!snapshot().to_string().contains("秘密"));
+    assert!(!s.get().to_string().contains("秘密"));
+    assert_eq!(
+        ask(&s.first, json!({"kind":"status","id":text}), 200)["answer"],
+        "秘密 branch"
+    );
+}
+
+#[test]
+fn cancelled_expired_and_deleted_questions_reject_late_replies() {
+    let s = Service::start();
+    let command = |body: Value| s.request("/v1/questions", &s.first, Some(&body.to_string()), 200);
+    for state in ["cancelled", "expired", "removed"] {
+        let id = command(
+            json!({"kind":"ask","message":"Name?","choices":[],"timeout":1,"source":"Bot"}),
+        )["id"]
+            .clone();
+        match state {
+            "cancelled" => assert_eq!(command(json!({"kind":"cancel","id":id}))["accepted"], true),
+            "expired" => {
+                s.db()
+                    .execute("UPDATE questions SET expires=0", [])
+                    .unwrap();
+            }
+            _ => s.submit(
+                &s.first,
+                &[json!({"kind":"delete","opID":Uuid::new_v4().to_string(),"id":id})],
+                200,
+            ),
+        }
+        let late = command(json!({"kind":"reply","id":id,"answer":"late"}));
+        assert_eq!(late["state"], state);
+        assert_ne!(late["accepted"], true);
+        assert_eq!(command(json!({"kind":"status","id":id}))["state"], state);
+    }
+}

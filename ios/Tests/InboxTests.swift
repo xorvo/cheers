@@ -51,6 +51,16 @@ private actor TestServer: InboxTransport {
   func fetch(revision: String?) async throws -> SharedSnapshot? {
     revision == snapshot.revision ? nil : snapshot
   }
+  func question(_ command: QuestionRequest) async throws -> QuestionResult {
+    guard let id = command.id, command.kind == "reply", command.answer == "Yes" else {
+      throw URLError(.badServerResponse)
+    }
+    if failOnce {
+      failOnce = false
+      throw URLError(.notConnectedToInternet)
+    }
+    return QuestionResult(id: id, state: .answered, accepted: true, answer: nil)
+  }
   func send(_ changes: [SharedChange]) async throws {
     sent += changes
     snapshot.items[0].read = true
@@ -138,5 +148,33 @@ extension InboxTests {
       item.title = title
       XCTAssertEqual(NotificationContent.headline(item), "Failed")
     }
+  }
+}
+
+extension InboxTests {
+  @MainActor
+  func testReplyRequiresConfirmationAndNeverEntersOutbox() async throws {
+    let directory = URL.temporaryDirectory.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+    let file = QueueFile(url: directory.appending(path: "test.json"))
+    let credentials = CredentialStore(service: "test-" + UUID().uuidString)
+    defer {
+      try? file.remove()
+      try? credentials.remove()
+    }
+    var item = row
+    item.question = SharedQuestion(choices: ["Yes", "No"], expires: Date.now.timeIntervalSince1970 + 300,
+      answered: false, cancelled: false)
+    let server = TestServer(SharedSnapshot(revision: "1", device: device, items: [item]))
+    let app = Inbox(file: file, credentials: credentials) { _ in server }
+    await app.connect(SharedConnection(endpoint: "https://example.test", token: "test"))
+    do {
+      _ = try await app.reply(to: row.id, answer: "Yes")
+      XCTFail("Offline reply should fail")
+    } catch { XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet) }
+    XCTAssertEqual(app.pending, 0)
+    XCTAssertEqual(app.items.first?.question?.answered, false)
+    let result = try await app.reply(to: row.id, answer: "Yes")
+    XCTAssertEqual(result.accepted, true)
+    XCTAssertEqual(app.pending, 0)
   }
 }

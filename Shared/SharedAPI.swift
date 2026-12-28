@@ -24,6 +24,7 @@ struct SharedItem: Codable, Equatable, Identifiable {
   var replacement: String? = nil
   var progress: Int? = nil
   var url: String? = nil
+  var question: SharedQuestion? = nil
 }
 
 /// Applies to both shared destinations and links detected in legacy messages.
@@ -192,7 +193,7 @@ struct SharedAPI {
     config.urlCredentialStorage = nil
     config.httpCookieStorage = nil
     config.timeoutIntervalForRequest = 12
-    config.timeoutIntervalForResource = 30
+    config.timeoutIntervalForResource = url.lastPathComponent == "questions" ? 5 : 30
     let session = URLSession(configuration: config, delegate: ServerTrust(pin), delegateQueue: nil)
     defer { session.finishTasksAndInvalidate() }
     let (data, response): (Data, URLResponse)
@@ -215,6 +216,10 @@ struct SharedAPI {
         throw SharedAPIError("This code has expired or was already used. Generate a new code and scan again.")
       }
       throw SharedAPIError("Access denied. Check the device token or pair again.")
+    case 404 where url.lastPathComponent == "questions":
+      throw SharedAPIError("Questions require Cheers server 3.4 or newer.")
+    case 400 where url.lastPathComponent == "questions":
+      throw SharedAPIError("Invalid question or reply. Check the length and choices.")
     case let code?: throw SharedAPIError("The inbox server returned HTTP \(code).")
     default: throw SharedAPIError("Unexpected response from the inbox server.")
     }
@@ -232,6 +237,7 @@ struct SharedAPI {
 
   func fetch(revision: String? = nil) async throws -> SharedSnapshot? {
     var url = base.appendingPathComponent("v1/inbox")
+    url.append(queryItems: [URLQueryItem(name: "questions", value: "1")])
     if let revision { url.append(queryItems: [URLQueryItem(name: "revision", value: revision)]) }
     guard let data = try await request(url) else {
       if revision != nil { return nil }
@@ -321,5 +327,64 @@ extension SharedAPI {
     guard let data = try await request(base.appendingPathComponent("v1/push"), body: body),
       try JSONDecoder().decode(Acknowledgment.self, from: data).ok
     else { throw SharedAPIError("The server didn’t confirm the notification settings.") }
+  }
+}
+
+struct SharedQuestion: Codable, Equatable {
+  let choices: [String]
+  let expires: Double
+  let answered: Bool
+  let cancelled: Bool
+
+  func status(at date: Date) -> String {
+    if answered { return "Answered" }
+    if cancelled { return "Cancelled" }
+    return date.timeIntervalSince1970 >= expires ? "Expired" : "Reply requested"
+  }
+
+  var historyLabel: String {
+    let label = status(at: .now)
+    return label == "Reply requested" && !choices.isEmpty ? choices.joined(separator: " / ") : label
+  }
+
+  static func validReply(_ text: String) -> Bool {
+    !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      && text.utf8.count <= 4096
+      && !text.unicodeScalars.contains { $0.properties.generalCategory == .control }
+  }
+}
+
+struct QuestionRequest: Encodable {
+  let kind: String
+  var id: String?
+  var answer: String?
+  var source: String?
+  var message: String?
+  var choices: [String]?
+  var timeout: Int?
+}
+
+struct QuestionResult: Decodable {
+  enum State: String, Decodable { case pending, answered, expired, cancelled, removed }
+  let id: String
+  let state: State
+  let accepted: Bool?
+  let answer: String?
+
+  func requireAccepted() throws {
+    guard accepted == true else { throw SharedAPIError("Question already \(state.rawValue).") }
+  }
+}
+
+extension SharedAPI {
+  func question(_ command: QuestionRequest) async throws -> QuestionResult {
+    guard let data = try await request(
+      base.appendingPathComponent("v1/questions"), body: JSONEncoder().encode(command))
+    else { throw SharedAPIError("Missing question response.") }
+    let result = try JSONDecoder().decode(QuestionResult.self, from: data)
+    guard UUID(uuidString: result.id) != nil, command.id == nil || command.id == result.id else {
+      throw SharedAPIError("Unexpected question ID.")
+    }
+    return result
   }
 }

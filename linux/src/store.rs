@@ -128,6 +128,7 @@ impl Store {
             replacement: message.id.filter(|_| !message.keep_history),
             read: false,
             pinned: false,
+            question: None,
         };
         let db = self.db.transaction_with_behavior(Immediate)?;
         if !message.local_only
@@ -240,6 +241,20 @@ impl Store {
                 let device = row.device_name.as_deref().unwrap_or("Local");
                 let mut line =
                     [flag, &row.id, device, &row.source, &row.title, &row.message].join("  ");
+                if let Some(q) = row.question {
+                    let label = if q.answered {
+                        "Answered".into()
+                    } else if q.cancelled {
+                        "Cancelled".into()
+                    } else if now()? >= q.expires {
+                        "Expired".into()
+                    } else if q.choices.is_empty() {
+                        "Reply requested".into()
+                    } else {
+                        q.choices.join(" / ")
+                    };
+                    line.push_str(&format!("  [{label}]"));
+                }
                 if let Some(url) = row.url {
                     line.push_str("  ");
                     line.push_str(&url);
@@ -303,7 +318,7 @@ impl Store {
             [device.id],
         )?;
         db.execute_batch("INSERT OR IGNORE INTO detached SELECT id,origin FROM items WHERE origin IS NOT NULL;
-            UPDATE items SET origin=NULL,slot=NULL,data=json_remove(data,'$.deviceID','$.deviceName','$.replacement')
+            UPDATE items SET origin=NULL,slot=NULL,data=json_remove(data,'$.deviceID','$.deviceName','$.replacement','$.question')
             WHERE origin IS NOT NULL;")?;
         db.commit()?;
         Ok(())
@@ -322,14 +337,31 @@ impl Store {
         Ok(())
     }
 
-    pub fn sync(&mut self) -> Result<()> {
-        let _lock = self.lock()?;
-        let device = device(&self.db)?.context("Run cheers cloud connect first.")?;
+    fn credentials(&self) -> Result<Credentials> {
+        ensure!(
+            device(&self.db)?.is_some(),
+            "Run cheers cloud connect first."
+        );
         let config: Credentials = from_str(&self.db.query_row(
             "SELECT credentials FROM session",
             [],
             |row| row.get::<_, String>(0),
         )?)?;
+        Ok(config)
+    }
+
+    pub fn question_client(&self) -> Result<Client> {
+        ensure!(
+            env::var("CHEERS_OFFLINE").as_deref() != Ok("1"),
+            "Questions require an online connection."
+        );
+        Client::new(&self.credentials()?)
+    }
+
+    pub fn sync(&mut self) -> Result<()> {
+        let _lock = self.lock()?;
+        let device = device(&self.db)?.context("Run cheers cloud connect first.")?;
+        let config = self.credentials()?;
         let client = Client::new(&config)?;
         // Freeze the upper bound for this pass. Thirty 64 KiB operations
         // including envelopes fit under the server's 2 MiB batch limit.

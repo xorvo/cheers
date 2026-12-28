@@ -63,6 +63,8 @@ Choose a trusted program. Each `--on-click` argument stays separate. Avoid secre
 
 ## Get a response or watch a command
 
+For a [shared question](shared-inbox.md#ask-a-question), run `cheers ask --choices "Yes,No" "Run tests?"` or omit the choices for text. Open the item in the menu bar Inbox to reply. Use the examples below for local banners.
+
 ```sh
 choice=$(cheers "Deploy to production?" --actions "Deploy,Cancel" --timeout 60)
 name=$(cheers "Name this release" --reply --reply-placeholder "Release name")

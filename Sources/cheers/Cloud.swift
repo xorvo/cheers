@@ -58,7 +58,7 @@ private final class CloudSession {
     }
   }
 
-  func sync() async throws {
+  func client() throws -> SharedAPI {
     guard let device = try store.sharedDevice() else {
       throw InboxError("No server configured. Run cheers cloud connect first.")
     }
@@ -66,7 +66,11 @@ private final class CloudSession {
     guard pairing.deviceID == device.id else {
       throw InboxError("Stored credentials belong to a different Inbox. Reconnect this device.")
     }
-    let api = try SharedAPI(pairing.connection)
+    return try SharedAPI(pairing.connection)
+  }
+
+  func sync() async throws {
+    let api = try client()
     // Keep each pass bounded even if a busy sender is writing continuously.
     var remaining = try store.pendingCount()
     while remaining > 0 {
@@ -101,6 +105,11 @@ enum CloudSync {
 
   static func disconnect(force: Bool = false) throws {
     try CloudSession().disconnect(force: force)
+  }
+
+  // Release the sync lock before waiting for input from another client.
+  static func questionClient() throws -> SharedAPI {
+    try CloudSession().client()
   }
 
   static func run() throws {
