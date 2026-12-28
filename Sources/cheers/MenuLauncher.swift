@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 enum MenuLauncher {
@@ -35,11 +36,32 @@ enum MenuLauncher {
   }
 }
 
+extension NSPopover {
+  func showBelowMenuItem(_ button: NSView) -> AnyCancellable? {
+    guard let anchor = button.window, let content = contentViewController else { return nil }
+    // A hosting view can still have a zero frame when AppKit chooses the screen position.
+    contentSize = content.view.fittingSize
+    show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+
+    // AppKit follows a moving icon by translating the window. Re-anchor after the move
+    // so it also checks the screen edges and keeps the arrow pointing at the icon.
+    let center = NotificationCenter.default
+    return center.publisher(for: NSWindow.didMoveNotification, object: anchor)
+      .merge(with: center.publisher(for: NSWindow.didResizeNotification, object: anchor))
+      .receive(on: DispatchQueue.main)
+      .sink { [weak self, weak button] _ in
+        guard let self, self.isShown, let button else { return }
+        self.positioningRect = button.bounds
+      }
+  }
+}
+
 final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   private let status = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
   private let popover = NSPopover()
   private let model = InboxModel()
   private var monitor: Any?
+  private var anchorObservation: AnyCancellable?
 
   func applicationDidFinishLaunching(_ notification: Notification) {
     let button = status.button
@@ -91,7 +113,8 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     model.configure(mode)
     NSApp.activate(ignoringOtherApps: true)
     if !popover.isShown {
-      popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+      anchorObservation = popover.showBelowMenuItem(button)
+      guard popover.isShown else { return }
       monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
         guard let self, self.popover.isShown, self.model.confirmRemoval == nil else { return event }
         if event.keyCode == 53 {
@@ -111,6 +134,7 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     if !model.settings { window.makeFirstResponder(nil) }
   }
   func popoverDidClose(_ notification: Notification) {
+    anchorObservation = nil
     if let monitor {
       NSEvent.removeMonitor(monitor)
       self.monitor = nil

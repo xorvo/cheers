@@ -14,7 +14,7 @@ Use an ordinary account with `curl`, `sha256sum`, `awk` and `mktemp`. The [insta
 curl -fsSL https://github.com/xorvo/cheers/releases/latest/download/install.sh | sh -s -- server
 ```
 
-The executable lives in `~/.local/bin`. For a pinned version, use the [3.4.0 installer](https://github.com/xorvo/cheers/releases/download/v3.4.0/install.sh) with the same `server` argument. Installation leaves the database, certificates and service configuration alone.
+The executable lives in `~/.local/bin`. For a pinned version, use the [3.4.1 installer](https://github.com/xorvo/cheers/releases/download/v3.4.1/install.sh) with the same `server` argument. Installation leaves the database, certificates and service configuration alone.
 
 ### Create a private data directory and certificate
 

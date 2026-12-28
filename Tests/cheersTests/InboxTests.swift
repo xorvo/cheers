@@ -156,6 +156,50 @@ final class InboxTests: XCTestCase {
     XCTAssertFalse(model.back())
   }
 
+  @MainActor func testMenuPopoverAtScreenEdges() throws {
+    _ = NSApplication.shared
+    guard let screen = NSScreen.main else { throw XCTSkip("Requires a display") }
+    let area = screen.visibleFrame
+    // A hidden stand-in lets us move the anchor without rearranging the user's menu bar.
+    let anchor = NSWindow(
+      contentRect: NSRect(x: area.maxX - 32, y: area.maxY - 24, width: 32, height: 24),
+      styleMask: .borderless, backing: .buffered, defer: false)
+    let button = NSView(frame: NSRect(origin: .zero, size: anchor.frame.size))
+    anchor.contentView = button
+    anchor.alphaValue = 0
+    anchor.orderFront(nil)
+    defer { anchor.orderOut(nil) }
+    let model = InboxModel()
+    model.configure("demo")
+    let host = NSHostingController(rootView: InboxView(model: model))
+    let popover = NSPopover()
+    popover.animates = false
+    popover.contentViewController = host
+    let observation = popover.showBelowMenuItem(button)
+    host.view.window?.alphaValue = 0
+    defer {
+      observation?.cancel()
+      popover.close()
+    }
+
+    func checkPlacement() throws {
+      // Let AppKit deliver window movement notifications and finish hosted view layout.
+      RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+      let window = try XCTUnwrap(host.view.window)
+      let content = window.convertToScreen(host.view.convert(host.view.bounds, to: nil))
+      XCTAssertEqual(content.size, host.view.fittingSize)
+      XCTAssertTrue(area.contains(content), "Inbox \(content) outside \(area)")
+    }
+
+    try checkPlacement()
+    anchor.setFrameOrigin(NSPoint(x: area.minX, y: anchor.frame.minY))
+    try checkPlacement()
+    anchor.setFrameOrigin(NSPoint(x: area.maxX - anchor.frame.width, y: anchor.frame.minY))
+    try checkPlacement()
+    model.settings = true
+    try checkPlacement()
+  }
+
   @MainActor func testMenu() throws {
     _ = NSApplication.shared
     let model = InboxModel()
