@@ -93,8 +93,9 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     if !popover.isShown {
       popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
       monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-        guard let self, self.popover.isShown else { return event }
+        guard let self, self.popover.isShown, self.model.confirmRemoval == nil else { return event }
         if event.keyCode == 53 {
+          if self.model.back() { return nil }
           self.popover.performClose(nil)
           return nil
         }
@@ -137,8 +138,8 @@ final class MenuController: NSObject, NSApplicationDelegate, NSPopoverDelegate {
   @objc private func quit() { NSApp.terminate(nil) }
 
   private func refreshIcon() {
-    let count = model.items.filter { !$0.read }.count
-    let attention = model.items.filter(\.needsAttention).count
+    let count = model.unreadCount
+    let attention = model.active.filter(\.needsAttention).count
     let label =
       (CheersProfile.preview ? "Cheers Preview" : "Cheers")
       + ", \(count) unread, \(attention) need attention"

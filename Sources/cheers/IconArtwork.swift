@@ -25,6 +25,8 @@ enum IconArtwork {
       "magnifyingglass": "search", "bookmark": "save", "envelope": "unread",
       "envelope.open": "read", "exclamationmark.circle": "attention", "arrow.up.right": "link",
       "checkmark": "done", "xmark": "close", "arrow.triangle.2.circlepath": "sync",
+      "arrow.right": "dismiss", "arrow.uturn.backward": "restore", "bell.slash": "mute",
+      "tray": "inbox",
     ]
     let image =
       names[symbol].flatMap { template("soft/" + $0) }.map(Image.init(nsImage:))

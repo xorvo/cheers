@@ -2,7 +2,13 @@
 
 Open [the interactive specimen](index.html) in a browser to compare the palette, type scale, layout and motion values. Switch between **All**, **Device** and **Source** to see which information each row keeps. The page runs offline with sample data.
 
-The [iPhone queue](../ios/App/InboxView.swift) is the first native implementation. This guide gives other clients a starting point when they adopt the design. The Mac menu bar, Linux desktop notifications and terminal output keep their existing behavior.
+The [iPhone queue](../ios/App/InboxView.swift) and [Mac menu bar Inbox](../Sources/cheers/InboxView.swift) share the Queue layout, Cue status shapes and Soft icons.
+
+### Mac menu bar
+
+Use the [light](../docs/inbox-light.png) and [dark](../docs/inbox-dark.png) references for the 400 × 486 pt popover. Align the heading, source and headline at 21 pt. Use a light 37 pt heading with a raised 16 pt count, 13 pt source, 12 pt metadata and a 17 pt headline. Reserve the leading gutter for the unread square. Limit headlines to two lines and keep the full text in details.
+
+On hover or keyboard selection, replace the age with Soft read, save and dismiss actions. Keep the same actions in details. The footer combines unread and saved filters with Mark all read, and temporarily shows Undo. Preserve the lime accent on dark surfaces and use dark green on light surfaces for contrast. See [Mac controls and shortcuts](../docs/inbox.md#menu-bar-inbox).
 
 ## Using the tokens
 

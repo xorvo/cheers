@@ -1,391 +1,541 @@
 import QuickLookThumbnailing
 import SwiftUI
 
-private let accent = Color(
-  nsColor: NSColor(name: nil) { appearance in
-    appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-      ? NSColor(srgbRed: 193 / 255, green: 252 / 255, blue: 76 / 255, alpha: 1)
-      : NSColor(srgbRed: 0.20, green: 0.38, blue: 0.04, alpha: 1)
-  })
-private let ember = Color.orange
-private let appArtwork = Bundle.main.url(forResource: "Cheers", withExtension: "icns").flatMap(
-  NSImage.init(contentsOf:))
+private func adaptive(_ light: Int, _ dark: Int) -> Color {
+  Color(
+    nsColor: NSColor(name: nil) { appearance in
+      let rgb = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? dark : light
+      return NSColor(
+        srgbRed: CGFloat(rgb >> 16) / 255, green: CGFloat((rgb >> 8) & 255) / 255,
+        blue: CGFloat(rgb & 255) / 255, alpha: 1)
+    })
+}
+
+private typealias Palette = CheersDesign.Color
+private let accent = adaptive(0x366408, Palette.accent)
+private let canvas = adaptive(0xFDFEFB, Palette.canvas)
+private let ink = adaptive(0x171914, Palette.text)
+private let muted = adaptive(0x676A61, Palette.secondary)
+private let readInk = adaptive(0x484B43, Palette.read)
+private let pressed = adaptive(0xE5F4CD, Palette.pressed)
+private let ember = adaptive(0xAB5007, 0xFFB26C)
+private let track = adaptive(0xDEDFD8, Palette.track)
+private let inset: CGFloat = 21
 
 struct InboxView: View {
   @ObservedObject var model: InboxModel
   @FocusState private var searching: Bool
-  @State private var confirmClear = false
 
-  @State private var expanded: String?
-  @AppStorage("grouping") private var grouping = "Date"
-  private var count: Int { model.items.filter { !$0.read }.count }
-  private var sections: [(String, [Entry])] {
-    let calendar = Calendar.current
-    let rows = model.visible
-    var keys = [String]()
-    var groups = [String: [Entry]]()
-    for row in rows {
-      let key =
-        grouping == "Source"
-        ? row.source
-        : grouping == "Project"
-          ? row.project
-          : grouping == "Device"
-            ? row.deviceName ?? "Local only"
-            : calendar.isDateInToday(row.date)
-              ? "Today"
-              : calendar.isDateInYesterday(row.date)
-                ? "Yesterday" : row.date.formatted(date: .abbreviated, time: .omitted)
-      if groups[key] == nil { keys.append(key) }
-      groups[key, default: []].append(row)
-    }
-    return keys.map { ($0, groups[$0] ?? []) }
-  }
   var body: some View {
     VStack(spacing: 0) {
-      header
       if let message = model.error {
         HStack {
-          Text(message).font(.callout)
+          Text(message).font(.callout).lineLimit(4).help(message)
           Spacer()
-          Button("Dismiss") { model.error = nil }
-        }
-        .padding(10).background(ember.opacity(0.12))
+          icon("xmark", "Dismiss error") { model.error = nil }
+        }.padding(10).background(ember.opacity(0.12))
       }
       if model.settings {
+        backHeader("Settings")
         PreferencesView(model: model)
       } else {
-        controls
-        Divider()
-        if model.visible.isEmpty { empty } else { list }
-        Divider()
-        footer
+        // Keep the list mounted so Back returns to the same scroll position.
+        let covered = model.choosingFilter || model.detail != nil
+        ZStack {
+          queue.opacity(covered ? 0 : 1).allowsHitTesting(!covered).accessibilityHidden(covered)
+          if model.choosingFilter {
+            VStack(spacing: 0) {
+              backHeader("Filter inbox")
+              filters
+            }
+          } else if let item = model.detail {
+            VStack(spacing: 0) {
+              backHeader("Notification")
+              NotificationDetail(model: model, item: item).id(item.id)
+            }
+          }
+        }.onChange(of: covered) { if $0 { searching = false } }
       }
     }
-    .frame(width: 408, height: 550)
-    .background(.regularMaterial)
+    .frame(width: 400, height: model.settings ? 550 : 486)
+    .background(canvas)
     .tint(accent)
+    .alert(
+      "Remove this notification?",
+      isPresented: Binding(
+        get: { model.confirmRemoval != nil }, set: { if !$0 { model.confirmRemoval = nil } }),
+      presenting: model.confirmRemoval
+    ) { item in
+      Button(item.deviceID == nil ? "Remove" : "Remove on all devices", role: .destructive) {
+        model.remove(item.id)
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: { item in
+      Text(
+        item.deviceID == nil
+          ? "This removes the item from history."
+          : "This removes the item from every paired device.")
+    }
   }
-  private var header: some View {
-    HStack(spacing: 9) {
-      if model.settings {
-        icon("chevron.left", "Back") { model.settings = false }
-      } else {
-        Image(nsImage: appArtwork ?? NSApp.applicationIconImage).resizable().frame(
-          width: 31, height: 31)
-      }
-      Text(model.settings ? "Settings" : (CheersProfile.preview ? "Cheers Preview" : "Cheers"))
-        .font(
-          .system(size: 19, weight: .bold, design: .rounded))
-      if count > 0 && !model.settings {
-        Text("\(count)").font(.system(size: 11, weight: .bold)).foregroundStyle(accent)
-          .padding(.horizontal, 7).padding(.vertical, 3).background(
-            accent.opacity(0.12), in: Capsule())
-      }
+
+  private var queue: some View {
+    let sections = model.sections
+    let count = sections.reduce(0) { $0 + $1.1.count }
+    return VStack(spacing: 0) {
+      header(count)
+      if model.searchVisible { search }
+      if count == 0 { empty } else { list(sections) }
+      Divider()
+      footer
+    }
+  }
+
+  private func backHeader(_ title: String) -> some View {
+    HStack {
+      icon("chevron.left", "Back") { _ = model.back() }
+      Text(title).font(.system(size: 16, weight: .semibold))
       Spacer()
+      if model.busy { ProgressView().controlSize(.small) }
+    }.padding(.horizontal, 15).frame(height: 58)
+  }
+
+  private func header(_ count: Int) -> some View {
+    HStack(spacing: 5) {
+      Button {
+        model.choosingFilter = true
+      } label: {
+        VStack(alignment: .leading, spacing: 0) {
+          Text(CheersProfile.preview ? "CHEERS PREVIEW" : "CHEERS")
+            .font(.system(size: 10, weight: .semibold)).tracking(2).foregroundStyle(muted)
+            .frame(height: 15)
+          HStack(spacing: 7) {
+            Text(model.filter.title).font(.system(size: 37, weight: .light)).tracking(-1.5)
+              .foregroundStyle(ink).lineLimit(1).truncationMode(.tail)
+            Text("\(count)").font(.system(size: 16, weight: .medium)).foregroundStyle(accent)
+              .baselineOffset(16).fixedSize()
+            Image(systemName: "chevron.down").font(.system(size: 12, weight: .medium))
+              .foregroundStyle(muted)
+          }.frame(height: 44)
+        }.contentShape(Rectangle())
+      }
+      .buttonStyle(.plain).help("Filter by device or source")
+      .accessibilityLabel("Filter inbox, \(model.filter.title), \(count) items")
+      Spacer(minLength: 0)
+      if model.busy { ProgressView().controlSize(.small) }
       if model.connected != nil && !model.demo {
         icon(
           model.syncFailure == nil ? "arrow.triangle.2.circlepath" : "exclamationmark.icloud",
           model.syncStatus + " · Sync now"
         ) { model.syncNow() }
+        .foregroundStyle(model.syncFailure != nil ? ember : model.pending > 0 ? accent : muted)
         .disabled(model.syncing)
       }
-      if model.busy { ProgressView().controlSize(.small) }
-      if model.demo { Button("Exit demo") { model.configure("inbox") }.buttonStyle(.borderless) }
-      if !model.settings {
-        icon("magnifyingglass", "Search (⌘F)") {
-          model.searchVisible.toggle()
-          if !model.searchVisible { model.search = "" }
+      icon("magnifyingglass", "Search (⌘F)", size: 19) {
+        model.searchVisible.toggle()
+        if !model.searchVisible { model.search = "" }
+      }
+      Menu {
+        Button("Filter by device or source…") { model.choosingFilter = true }
+        Picker("Group by", selection: $model.grouping) {
+          ForEach(InboxGrouping.allCases, id: \.self) { Text($0.rawValue) }
         }
-        Menu {
-          Picker("Group by", selection: $grouping) {
-            ForEach(["Date", "Source", "Project", "Device"], id: \.self) { Text($0) }
-          }
-          Divider()
-          if model.connected != nil && !model.demo {
-            Menu("Device") {
-              Button("All devices") { model.device = nil }
-              ForEach(model.devices, id: \.id) { device in
-                Button(device.name) { model.device = device.id }
-              }
+        Divider()
+        ForEach([InboxFilter.all, .unread, .attention, .saved, .dismissed], id: \.self) { option in
+          Button {
+            model.select(option)
+          } label: {
+            if model.filter == option {
+              Label(option.title, systemImage: "checkmark")
+            } else {
+              Text(option.title)
             }
           }
-          Button("All sources") { model.source = nil }
-          ForEach(model.sources, id: \.self) { name in
-            Button(name) { model.source = name }
-          }
-          Divider()
-          Button("Settings…") { model.settings = true }.disabled(model.demo)
-          Button("Quit Cheers Inbox") { NSApp.terminate(nil) }
-        } label: {
-          Image(systemName: "ellipsis.circle").font(.system(size: 16))
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help(
-          "Options and settings")
-      } else {
-        Button("Done") { model.settings = false }.buttonStyle(.borderless)
-      }
-    }.padding(.horizontal, 17).frame(height: 60)
-  }
-  private var controls: some View {
-    VStack(spacing: 10) {
-      if model.searchVisible {
-        TextField("Search messages, projects and senders", text: $model.search)
-          .textFieldStyle(.roundedBorder).focused($searching)
-          .onAppear { searching = true }.onSubmit {
-            searching = false
-            model.selected = model.visible.first?.id
-          }
-      }
-      if let device = model.devices.first(where: { $0.id == model.device }) {
-        Button {
-          model.device = nil
-        } label: {
-          Label { Text(device.name) } icon: { IconArtwork.image("xmark", size: 15) }.lineLimit(1)
-        }.buttonStyle(.plain)
-      }
-      if let source = model.source {
-        Button {
-          model.source = nil
-        } label: {
-          Label { Text(source) } icon: { IconArtwork.image("xmark", size: 15) }
-        }.buttonStyle(.plain)
-      }
-      HStack(spacing: 3) {
-        ForEach(InboxFilter.allCases, id: \.self) { option in
-          let active = model.filter == option
-          Button {
-            model.filter = option
-          } label: {
-            HStack(spacing: 4) {
-              if option == .attention && model.items.contains(where: \.needsAttention) {
-                Circle().fill(ember).frame(width: 6, height: 6)
-              }
-              Text(option.rawValue).font(.system(size: 12, weight: active ? .semibold : .medium))
-            }.frame(maxWidth: .infinity).frame(height: 26)
-              .background(
-                active ? Color(nsColor: .controlBackgroundColor) : .clear,
-                in: RoundedRectangle(cornerRadius: 7)
-              )
-              .contentShape(Rectangle())
-          }.buttonStyle(.plain).foregroundStyle(active ? .primary : .secondary)
+        Divider()
+        Button("Clear unsaved history…") { model.confirmClear = true }
+          .disabled(!model.items.contains { !$0.pinned })
+        if model.demo {
+          Button("Exit demo") { model.configure("inbox") }
+        } else {
+          Button("Settings…") { model.settings = true }
         }
-      }.padding(3).background(Color.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
-    }.padding(.horizontal, 16).padding(.bottom, 13)
+        Button("Quit Cheers Inbox") { NSApp.terminate(nil) }
+      } label: {
+        Image(systemName: "ellipsis").font(.system(size: 17)).frame(width: 26, height: 28)
+      }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(readInk)
+        .help("Inbox options").accessibilityLabel("Inbox options")
+    }.padding(.leading, inset).padding(.trailing, 16).padding(.top, 18).padding(.bottom, 6)
   }
-  private var list: some View {
+
+  private var search: some View {
+    HStack(spacing: 6) {
+      IconArtwork.image("magnifyingglass", size: 16).foregroundStyle(muted)
+      TextField("Search inbox", text: $model.search)
+        .textFieldStyle(.plain).focused($searching)
+        .onAppear { searching = true }
+        .onSubmit {
+          searching = false
+          model.selected = model.visible.first?.id
+        }
+      icon("xmark", "Close search", size: 14) { _ = model.back() }
+    }.padding(.leading, 10).padding(.trailing, 3).padding(.vertical, 3)
+      .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9))
+      .padding(.horizontal, inset).padding(.vertical, 6)
+  }
+
+  private var filters: some View {
+    let choices = model.choices
+    return ScrollView {
+      LazyVStack(alignment: .leading, spacing: 0) {
+        choice(.all, model.active.count)
+        choiceGroup("Devices", choices.devices)
+        choiceGroup("Sources", choices.sources)
+      }
+    }
+  }
+
+  @ViewBuilder private func choiceGroup(_ title: String, _ entries: [(InboxFilter, Int)])
+    -> some View
+  {
+    if !entries.isEmpty {
+      Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(muted)
+        .padding(.horizontal, inset).padding(.top, 14).padding(.bottom, 5)
+      ForEach(entries, id: \.0) { option, count in choice(option, count) }
+    }
+  }
+
+  private func choice(_ option: InboxFilter, _ count: Int) -> some View {
+    Button {
+      model.select(option)
+    } label: {
+      HStack {
+        Text(option.title).font(.system(size: 15)).lineLimit(1)
+        Spacer()
+        Text("\(count)").foregroundStyle(muted).monospacedDigit()
+        IconArtwork.image("checkmark", size: 16).foregroundStyle(accent)
+          .opacity(model.filter == option ? 1 : 0)
+      }.padding(.horizontal, inset).frame(height: 38).contentShape(Rectangle())
+    }.buttonStyle(QueueButtonStyle())
+      .accessibilityAddTraits(model.filter == option ? .isSelected : [])
+  }
+
+  private func list(_ sections: [(String, [Entry])]) -> some View {
     ScrollViewReader { proxy in
       ScrollView {
-        LazyVStack(alignment: .leading, spacing: 2) {
+        LazyVStack(alignment: .leading, spacing: 0) {
           ForEach(sections, id: \.0) { section in
-            Text(section.0).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-              .padding(.leading, 11).padding(.top, 12).padding(.bottom, 3)
+            if !section.0.isEmpty {
+              Text(section.0).font(.system(size: 12, weight: .semibold)).foregroundStyle(muted)
+                .padding(.horizontal, inset).padding(.top, 12)
+            }
             ForEach(section.1) { item in
-              InboxRow(model: model, item: item, expanded: $expanded).id(item.id)
+              InboxRow(model: model, item: item).id(item.id)
             }
           }
-        }.padding(.horizontal, 8).padding(.bottom, 10)
+        }.padding(.bottom, 7)
       }.onChange(of: model.selected) { id in if let id { proxy.scrollTo(id) } }
     }
   }
+
   private var empty: some View {
     VStack(spacing: 10) {
-      IconArtwork.image(model.filter == .saved ? "bookmark" : "checkmark", size: 34).foregroundStyle(accent)
+      IconArtwork.image(model.filter == .saved ? "bookmark" : "tray", size: 30).foregroundStyle(
+        accent)
       Text(
         !model.search.isEmpty
-          ? "No results" : model.filter == .saved ? "No saved items" : "You’re all caught up"
-      ).font(.headline)
-      Text(
-        model.filter == .all && model.search.isEmpty
-          ? "New Cheers notifications will appear here." : "Try a different filter or search."
+          ? "No matches"
+          : model.filter == .saved
+            ? "No saved items"
+            : model.filter == .dismissed ? "No dismissed items" : "You’re all caught up"
       )
-      .font(.callout).foregroundStyle(.secondary)
-      if model.items.isEmpty && !model.demo {
-        Button("Explore the demo") { model.configure("demo") }.buttonStyle(.borderless)
+      .font(.headline)
+      if model.filter != .all || !model.search.isEmpty {
+        Button("Show all") { model.select(.all) }.buttonStyle(.borderless)
+      } else if !model.dismissed.isEmpty {
+        Button("View dismissed") { model.select(.dismissed) }.buttonStyle(.borderless)
+      } else {
+        Text("New Cheers notifications will appear here.").foregroundStyle(muted)
+        if !model.demo {
+          Button("Explore the demo") { model.configure("demo") }.buttonStyle(.borderless)
+        }
       }
     }.frame(maxWidth: .infinity, maxHeight: .infinity)
   }
+
   private var footer: some View {
-    HStack(spacing: 12) {
-      Button {
-        model.edit { $0.read = true }
-      } label: {
-        Label { Text("Mark all read") } icon: { IconArtwork.image("envelope.open", size: 16) }
-      }
-      .disabled(count == 0)
-      Spacer()
-      if confirmClear {
-        Button("Cancel") { confirmClear = false }
+    HStack(spacing: 16) {
+      if model.confirmClear {
+        Button("Cancel") { model.confirmClear = false }
+        Spacer()
         Button(
-          model.connected == nil || model.demo ? "Clear unsaved" : "Clear on all devices",
+          model.connected == nil || model.demo ? "Clear unsaved" : "Clear unsaved on all devices",
           role: .destructive
         ) {
           model.remove()
-          confirmClear = false
-        }
+          model.confirmClear = false
+        }.foregroundStyle(.red)
+      } else if let label = model.undoLabel {
+        Text(label)
+        Spacer()
+        Button("Undo") { model.undoLastChange() }.foregroundStyle(accent)
       } else {
-        icon("trash", "Clear unsaved history") { confirmClear = true }.disabled(model.items.isEmpty)
-        icon("gearshape", "Settings (⌘,)") { model.settings = true }.disabled(model.demo)
+        let count = model.unreadCount
+        footerFilter(.unread, "\(count) unread", "envelope")
+        footerFilter(.saved, "Saved", "bookmark")
+        Spacer()
+        Button("Mark all read") { model.markAllRead() }.disabled(count == 0)
       }
-    }.buttonStyle(.plain).font(.callout).foregroundStyle(.secondary).padding(.horizontal, 18).frame(
-      height: 44)
+    }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(readInk)
+      .padding(.horizontal, inset).frame(height: 49)
+  }
+
+  private func footerFilter(_ option: InboxFilter, _ title: String, _ symbol: String) -> some View {
+    Button {
+      model.select(model.filter == option ? .all : option)
+    } label: {
+      HStack(spacing: 5) {
+        IconArtwork.image(symbol, size: 16)
+        Text(title)
+      }.frame(height: 30).contentShape(Rectangle())
+    }.foregroundStyle(model.filter == option ? accent : readInk)
   }
 }
 
-private func icon(_ symbol: String, _ name: String, action: @escaping () -> Void) -> some View {
+private func icon(
+  _ symbol: String, _ name: String, size: CGFloat = 16, action: @escaping () -> Void
+) -> some View {
   Button(action: action) {
-    IconArtwork.image(symbol, size: 16).frame(width: 22, height: 24).contentShape(
-      Rectangle())
+    IconArtwork.image(symbol, size: size).frame(width: 28, height: 28).contentShape(Rectangle())
+  }.buttonStyle(.plain).help(name).accessibilityLabel(name)
+}
+
+private struct QueueButtonStyle: ButtonStyle {
+  var selected = false
+  @State private var hovered = false
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .background(
+        configuration.isPressed || selected ? pressed : hovered ? ink.opacity(0.05) : Color.clear
+      )
+      .overlay(alignment: .leading) {
+        if configuration.isPressed || selected {
+          Rectangle().fill(accent).frame(width: CheersDesign.Size.pressEdge)
+        }
+      }
+      .onHover { hovered = $0 }
   }
-  .buttonStyle(.plain).help(name).accessibilityLabel(name)
 }
 
 private struct InboxRow: View {
   @ObservedObject var model: InboxModel
   let item: Entry
-  @Binding var expanded: String?
   @State private var hover = false
-  @State private var thumbnail: NSImage?
   private var highlighted: Bool { hover || model.selected == item.id }
-  private var color: Color {
-    if item.needsAttention { return ember }
-    if item.progress != nil { return .teal }
-    return item.source == "aw" ? accent : .blue
+
+  private var origin: String {
+    if case .source = model.filter { return item.deviceName ?? "Local only" }
+    if item.source == "aw", item.title.contains(" · ") { return item.title }
+    return item.source.isEmpty ? "Cheers" : item.source
   }
-  private var symbol: String {
-    if item.needsAttention { return "exclamationmark.circle" }
-    if item.progress != nil { return "hammer.fill" }
-    if item.subtitle?.lowercased() == "pdf" { return "doc.richtext.fill" }
-    if item.preview != nil { return "photo.fill" }
-    if item.source == "aw" { return "terminal.fill" }
-    if item.url != nil { return "arrow.up.right" }
-    return "bell.fill"
-  }
+
   var body: some View {
-    HStack(alignment: .top, spacing: 10) {
-      Button {
-        model.open(item)
-      } label: {
-        HStack(alignment: .top, spacing: 10) {
-          ZStack {
-            RoundedRectangle(cornerRadius: 11).fill(color.opacity(0.12))
-            IconArtwork.image(symbol, size: 20).foregroundStyle(
-              color)
-          }.frame(width: 36, height: 36)
-          VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
-              if !item.read {
-                Rectangle().fill(item.needsAttention ? ember : accent).frame(width: 6, height: 6)
-                  .accessibilityLabel("Unread")
-              }
-              Text(item.title).font(.system(size: 13, weight: item.read ? .medium : .semibold))
-                .lineLimit(1)
-              if item.pinned {
-                IconArtwork.image("bookmark", size: 14).accessibilityLabel("Saved").foregroundStyle(accent)
-              }
-              Spacer(minLength: 3)
-              TimelineView(.periodic(from: .now, by: 60)) { tick in
-                let minutes = max(0, Int(tick.date.timeIntervalSince(item.date) / 60))
-                Text(
-                  minutes < 1
-                    ? "now"
-                    : minutes < 60
-                      ? "\(minutes)m"
-                      : minutes < 1440
-                        ? "\(minutes/60)h" : item.date.formatted(date: .omitted, time: .shortened)
-                )
-                .font(.caption).foregroundStyle(.secondary).lineLimit(1)
-              }
-            }
-            if let deviceName = item.deviceName {
-              Text(item.source + " · " + deviceName).font(.caption).foregroundStyle(.secondary)
-                .lineLimit(1)
-            }
-            if let subtitle = item.subtitle {
-              Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Text(item.message).font(.system(size: 13)).foregroundStyle(
-              item.read ? .secondary : .primary
-            )
-            .lineLimit(expanded == item.id ? nil : 2).multilineTextAlignment(.leading)
-            if let percent = item.progress {
-              HStack {
-                ProgressView(value: Double(percent), total: 100).tint(color)
-                Text("\(percent)%").font(.caption).monospacedDigit()
-              }
-            }
-            if let name = item.actionName {
-              HStack(spacing: 4) {
-                Text(name)
-                IconArtwork.image("arrow.up.right", size: 13)
-              }.font(.system(size: 11, weight: .semibold)).foregroundStyle(
-                item.needsAttention ? .primary : color
-              ).padding(.top, 1)
-            }
-            if expanded == item.id {
-              Text(item.source + " · " + item.date.formatted()).font(.caption).foregroundStyle(
-                .secondary)
-              if let target = item.onClick?.joined(separator: " ") ?? item.reveal ?? item.url ?? item.sharedLink {
-                Text(target).font(.system(size: 10, design: .monospaced)).foregroundStyle(
-                  .secondary
-                ).lineLimit(6)
-              }
+    Button {
+      model.inspect(item)
+    } label: {
+      VStack(alignment: .leading, spacing: 3) {
+        HStack(spacing: 6) {
+          metadata.layoutPriority(-1)
+          if item.needsAttention {
+            IconArtwork.image("exclamationmark.circle", size: 15).foregroundStyle(ember)
+              .accessibilityLabel("Needs attention")
+          }
+          if item.pinned {
+            IconArtwork.image("bookmark", size: 14).foregroundStyle(accent).accessibilityLabel(
+              "Saved")
+          }
+          if !model.demo && model.prefs.muted.contains(item.source) {
+            IconArtwork.image("bell.slash", size: 15).accessibilityLabel("Source muted")
+          }
+          Spacer(minLength: 0)
+          TimelineView(.periodic(from: .now, by: 60)) { tick in
+            Text(age(at: tick.date)).monospacedDigit()
+          }.opacity(highlighted ? 0 : 1).frame(minWidth: highlighted ? 90 : 0, alignment: .trailing)
+        }.lineLimit(1).font(.system(size: 12)).foregroundStyle(muted).frame(height: 17)
+          .overlay(alignment: .leading) {
+            if !item.read {
+              Rectangle().fill(accent).frame(
+                width: CheersDesign.Size.marker, height: CheersDesign.Size.marker
+              )
+              .offset(x: -11).accessibilityLabel("Unread")
             }
           }
-          if let thumbnail {
-            Image(nsImage: thumbnail).resizable().scaledToFit().frame(width: 48, height: 48)
-              .clipShape(RoundedRectangle(cornerRadius: 5))
+        HStack(spacing: 5) {
+          Text(item.headline).font(.system(size: 17)).tracking(-0.35).lineLimit(2)
+            .multilineTextAlignment(.leading).foregroundStyle(item.read ? readInk : ink)
+          if item.actionName != nil || item.sharedLink != nil {
+            IconArtwork.image("arrow.up.right", size: 14).foregroundStyle(muted)
+              .accessibilityLabel(item.actionName ?? "Link available")
           }
-        }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-      }.buttonStyle(.plain).help(item.actionName ?? "Mark read")
-      VStack(spacing: 2) {
-        Menu {
-          actions
-        } label: {
-          Image(systemName: "ellipsis").frame(width: 18, height: 16)
+          Spacer(minLength: 0)
+          if let progress = item.progress {
+            Text("\(progress)%").monospacedDigit().foregroundStyle(readInk)
+          }
+        }.frame(minHeight: 21)
+        if let progress = item.progress {
+          Rectangle().fill(track)
+            .overlay(alignment: .leading) {
+              GeometryReader { proxy in
+                Rectangle().fill(accent).frame(width: proxy.size.width * CGFloat(progress) / 100)
+              }
+            }.frame(height: CheersDesign.Size.progress).padding(.top, 6).accessibilityHidden(true)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().tint(.secondary).help(
-          "Notification options")
+      }.padding(.horizontal, inset).padding(.vertical, 12).contentShape(Rectangle())
+    }.buttonStyle(QueueButtonStyle(selected: model.selected == item.id))
+      .accessibilityHint("Show details and mark read")
+      .overlay(alignment: .topTrailing) {
         if highlighted {
-          icon(item.read ? "envelope" : "envelope.open", item.read ? "Mark unread" : "Mark read") {
-            model.edit(item.id) { $0.read.toggle() }
-          }
-        }
-      }.frame(width: 20)
-    }.padding(.horizontal, 11).padding(.vertical, 10)
-      .background(background, in: RoundedRectangle(cornerRadius: 12))
-      .contextMenu { actions }
-      .onHover { hover = $0 }
-      .task(id: item.preview) {
-        guard let path = item.preview else { return }
-        let request = QLThumbnailGenerator.Request(
-          fileAt: URL(fileURLWithPath: path), size: CGSize(width: 72, height: 72), scale: 2,
-          representationTypes: .thumbnail)
-        if let result = try? await QLThumbnailGenerator.shared.generateBestRepresentation(
-          for: request)
-        {
-          thumbnail = result.nsImage
+          RowCommands(model: model, item: item)
+            .background(canvas, in: RoundedRectangle(cornerRadius: 9))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(ink.opacity(0.12)))
+            .padding(.trailing, 16).padding(.top, 6)
         }
       }
+      .contextMenu {
+        Button("Show details") { model.inspect(item) }
+        if let action = item.actionName { Button(action) { model.open(item) } }
+        if let link = SharedWebLink.parse(item.sharedLink), let host = link.host {
+          Link("Open \(host)", destination: link)
+        }
+        Divider()
+        Button(item.read ? "Mark unread" : "Mark read") { model.edit(item.id) { $0.read.toggle() } }
+        Button(item.pinned ? "Unsave" : "Save") { model.edit(item.id) { $0.pinned.toggle() } }
+        Button(model.dismissed.contains(item.id) ? "Restore" : "Dismiss on this Mac") {
+          model.setDismissed(!model.dismissed.contains(item.id), id: item.id)
+        }
+        Divider()
+        Button(item.deviceID == nil ? "Remove…" : "Remove on all devices…", role: .destructive) {
+          model.confirmRemoval = item
+        }
+      }
+      .onHover { hover = $0 }
   }
-  private var background: Color {
-    if highlighted { return Color.primary.opacity(0.075) }
-    if item.needsAttention { return ember.opacity(0.09) }
-    return item.read ? .clear : accent.opacity(0.055)
+
+  private var metadata: Text {
+    let sender = Text(origin).font(.system(size: 13, weight: .semibold))
+      .foregroundColor(item.read ? muted : accent)
+    guard let device = item.deviceName, model.filter.includesDeviceLabel else { return sender }
+    return sender + Text("  ·  \(device)")
   }
-  @ViewBuilder private var actions: some View {
-    if let link = SharedWebLink.parse(item.sharedLink), let host = link.host {
-      Link("Open \(host)", destination: link)
+
+  private func age(at now: Date) -> String {
+    let minutes = max(0, Int(now.timeIntervalSince(item.date) / 60))
+    if minutes < 1 { return "now" }
+    if minutes < 60 { return "\(minutes)m" }
+    if minutes < 1440 { return "\(minutes / 60)h" }
+    return "\(minutes / 1440)d"
+  }
+}
+
+extension InboxFilter {
+  fileprivate var includesDeviceLabel: Bool {
+    switch self {
+    case .device, .source: return false
+    default: return true
     }
-    Button(expanded == item.id ? "Collapse" : "Show details") {
-      expanded = expanded == item.id ? nil : item.id
+  }
+}
+
+private struct RowCommands: View {
+  @ObservedObject var model: InboxModel
+  let item: Entry
+
+  var body: some View {
+    let hidden = model.dismissed.contains(item.id)
+    HStack(spacing: 2) {
+      icon(item.read ? "envelope" : "envelope.open", item.read ? "Mark unread" : "Mark read") {
+        if model.edit(item.id, { $0.read.toggle() }) { model.detailID = nil }
+      }
+      icon("bookmark", item.pinned ? "Unsave" : "Save") {
+        model.edit(item.id) { $0.pinned.toggle() }
+      }.foregroundStyle(item.pinned ? accent : readInk)
+      icon(
+        hidden ? "arrow.uturn.backward" : "arrow.right", hidden ? "Restore" : "Dismiss on this Mac"
+      ) {
+        model.setDismissed(!hidden, id: item.id)
+      }
+    }.foregroundStyle(readInk)
+  }
+}
+
+private struct NotificationDetail: View {
+  @ObservedObject var model: InboxModel
+  let item: Entry
+  @State private var thumbnail: NSImage?
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        HStack {
+          Text([item.source, item.deviceName].compactMap { $0 }.joined(separator: " · "))
+            .fontWeight(.medium).foregroundStyle(accent)
+          Spacer()
+          if item.attention {
+            IconArtwork.image("exclamationmark.circle", size: 16).foregroundStyle(ember)
+          }
+          if item.pinned { IconArtwork.image("bookmark", size: 16).foregroundStyle(accent) }
+        }
+        Text(item.headline).font(.system(size: 24, weight: .medium)).tracking(-0.6)
+        if let subtitle = item.subtitle { Text(subtitle).foregroundStyle(muted) }
+        if !item.message.isEmpty && item.message != item.headline {
+          Text(item.message).font(.system(size: 15)).lineSpacing(3)
+        }
+        if let thumbnail {
+          Image(nsImage: thumbnail).resizable().scaledToFit().frame(maxHeight: 124)
+        }
+        if let progress = item.progress {
+          ProgressView(value: Double(progress), total: 100) { Text("\(progress)%") }
+        }
+        Text(
+          [item.title == item.headline ? nil : item.title, item.thread, item.date.formatted()]
+            .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        )
+        .font(.callout).foregroundStyle(muted)
+        if let target = item.onClick?.joined(separator: " ") ?? item.reveal ?? item.url
+          ?? item.sharedLink
+        {
+          Text(target).font(.system(size: 12, design: .monospaced)).foregroundStyle(muted)
+        }
+      }.textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(inset)
     }
-    Button(item.read ? "Mark unread" : "Mark read") { model.edit(item.id) { $0.read.toggle() } }
-    Button(item.pinned ? "Unsave" : "Save") { model.edit(item.id) { $0.pinned.toggle() } }
+    .task(id: item.preview) {
+      guard let path = item.preview else { return }
+      let request = QLThumbnailGenerator.Request(
+        fileAt: URL(fileURLWithPath: path), size: CGSize(width: 320, height: 124), scale: 2,
+        representationTypes: .thumbnail)
+      thumbnail = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: request)
+        .nsImage
+    }
     Divider()
-    Button(item.deviceID == nil ? "Remove" : "Remove on all devices", role: .destructive) {
-      model.remove(item.id)
-    }
+    HStack {
+      if let name = item.actionName {
+        Button {
+          model.open(item)
+        } label: {
+          HStack {
+            Text(name).lineLimit(1)
+            IconArtwork.image("arrow.up.right", size: 14)
+          }.padding(.horizontal, 12).frame(height: 30)
+            .background(adaptive(Palette.accent, Palette.accent), in: Capsule())
+            .foregroundStyle(adaptive(Palette.onAccent, Palette.onAccent))
+        }.buttonStyle(.plain).disabled(model.busy || model.demo)
+      } else if let link = SharedWebLink.parse(item.sharedLink), let host = link.host {
+        Link("Open \(host)", destination: link).lineLimit(1)
+      }
+      Spacer()
+      RowCommands(model: model, item: item)
+    }.padding(.horizontal, inset).frame(height: 56)
   }
 }
 

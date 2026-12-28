@@ -100,7 +100,7 @@ struct Send: ParsableCommand {
     @Flag(help: "Keep this notification on this Mac, even when connected.") var localOnly = false
     @Flag(help: "Keep separate inbox entries when replacing a banner.") var keepHistory = false
     @Option(help: "Progress percentage from 0 through 100.") var progress: Int?
-    @Option(help: "Program and arguments as a JSON array. Runs directly on banner or Inbox click.") var onClick: String?
+    @Option(help: "Program and arguments as a JSON array. Runs on banner click or explicit Inbox action.") var onClick: String?
 
     func validate() throws {
         if let link {

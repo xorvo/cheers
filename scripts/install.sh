@@ -1,7 +1,7 @@
 #!/bin/sh
 # Download this script from a release to install that exact version.
 set -eu
-version=3.2.0
+version=3.3.0
 
 die() {
     printf 'cheers: %s\n' "$*" >&2

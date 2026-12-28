@@ -24,6 +24,25 @@ final class SharedStoreTests: XCTestCase {
 
   override func tearDown() { try? FileManager.default.removeItem(at: dir) }
 
+  func testDismissalStaysLocalAcrossSyncAndExpiresWithItem() throws {
+    let db = try InboxStore(directory: dir)
+    var item = remote
+    try db.connect(snapshot([item]))
+    try db.setDismissed(true, id: item.id)
+    XCTAssertTrue(try db.pending().isEmpty)
+    XCTAssertTrue(try XCTUnwrap(db.entries().first).needsAttention)
+    item.pinned = true
+    try db.merge(snapshot([item], "2"))
+    XCTAssertEqual(try InboxStore(directory: dir).dismissedIDs(), [item.id])
+    XCTAssertTrue(try XCTUnwrap(db.entries().first).pinned)
+    try db.setDismissed(false, id: item.id)
+    XCTAssertTrue(try db.dismissedIDs().isEmpty)
+    XCTAssertTrue(try db.pending().isEmpty)
+    try db.setDismissed(true, id: item.id)
+    try db.merge(snapshot([], "3"))
+    XCTAssertTrue(try db.dismissedIDs().isEmpty)
+  }
+
   func testPrivateRowsAndActions() throws {
     let db = try InboxStore(directory: dir)
     let old = sample

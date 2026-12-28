@@ -116,6 +116,10 @@ final class InboxStore {
       "CREATE TABLE IF NOT EXISTS inbox (id TEXT PRIMARY KEY, slot TEXT UNIQUE, created REAL, saved INTEGER, data TEXT)"
     )
     try query("CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY, data TEXT)")
+    // Dismissal belongs to this Mac. Replacement, expiry and deletion retire the marker.
+    try query(
+      "CREATE TABLE IF NOT EXISTS dismissed (id TEXT PRIMARY KEY REFERENCES inbox(id) ON DELETE CASCADE)"
+    )
     try query(
       "CREATE TABLE IF NOT EXISTS shared (id INTEGER PRIMARY KEY, device TEXT, revision TEXT)")
     try query(
@@ -207,6 +211,20 @@ final class InboxStore {
       "SELECT data FROM inbox WHERE saved=1 OR created>=? ORDER BY created DESC", [String(cutoff)]
     )
     .map { try JSONDecoder().decode(Entry.self, from: $0) }
+  }
+
+  func dismissedIDs() throws -> Set<String> {
+    Set(try query("SELECT id FROM dismissed").map { String(decoding: $0, as: UTF8.self) })
+  }
+
+  func setDismissed(_ dismissed: Bool, id: String) throws {
+    try write {
+      if dismissed {
+        try query("INSERT OR IGNORE INTO dismissed VALUES (?)", [id])
+      } else {
+        try query("DELETE FROM dismissed WHERE id=?", [id])
+      }
+    }
   }
 
   func insert(_ original: Entry, keepHistory: Bool = false, localOnly: Bool = false) throws {

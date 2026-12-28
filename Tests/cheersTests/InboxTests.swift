@@ -21,7 +21,9 @@ final class InboxTests: XCTestCase {
     XCTAssertFalse(try db.entries()[0].needsAttention)
     let two = Entry(
       source: "foo", title: "Build", message: "Updated", replacement: "build", progress: 70)
+    try db.setDismissed(true, id: one.id)
     try db.insert(two)
+    XCTAssertTrue(try db.dismissedIDs().isEmpty)
     XCTAssertEqual(try db.entries(), [two])
     XCTAssertThrowsError(try db.update(one.id) { $0.read = true })
     try db.insert(one, keepHistory: true)
@@ -86,6 +88,74 @@ final class InboxTests: XCTestCase {
     XCTAssertTrue(try XCTUnwrap(IconArtwork.template("soft/search")).isTemplate)
   }
 
+  func testQueueFiltersAndCounts() throws {
+    let model = InboxModel()
+    model.configure("demo")
+    model.items[1].deviceName = "MacBook Pro"
+    model.select(.device("studio", name: "MacBook Pro"))
+    XCTAssertEqual(model.visible.map(\.deviceID), ["studio"])
+    XCTAssertEqual(model.choices.devices.filter { $0.0.title == "MacBook Pro" }.count, 2)
+    model.select(.source("Codex"))
+    XCTAssertEqual(model.visible.count, 2)
+    model.search = "mockup"
+    XCTAssertEqual(model.visible.count, 1)
+    XCTAssertEqual(model.choices.sources.first { $0.0 == .source("Codex") }?.1, 2)
+    model.select(.all)
+    XCTAssertEqual(model.visible.count, 5)
+    XCTAssertEqual(model.unreadCount, 3)
+    XCTAssertEqual(Entry(source: "CI", title: "Cheers", message: "Passed").headline, "Passed")
+  }
+
+  func testDismissalReadAndUndo() throws {
+    let model = InboxModel()
+    model.configure("demo")
+    let item = try XCTUnwrap(model.visible.first)
+    model.setDismissed(true, id: item.id)
+    XCTAssertEqual(model.unreadCount, 2)
+    XCTAssertFalse(model.active.contains(where: \.needsAttention))
+    model.select(.dismissed)
+    XCTAssertEqual(model.visible, [item])
+    model.undoLastChange()
+    XCTAssertTrue(model.visible.isEmpty)
+    XCTAssertEqual(model.unreadCount, 3)
+    model.setDismissed(true, id: item.id)
+    model.markAllRead()
+    XCTAssertEqual(model.visible, [item])
+    XCTAssertEqual(model.unreadCount, 0)
+    let new = Entry(source: "CI", title: "Build", message: "Ready", read: true)
+    model.items.append(new)
+    model.undoLastChange()
+    XCTAssertEqual(model.unreadCount, 2)
+    XCTAssertEqual(model.items.last, new)
+    model.configure("demo")
+    XCTAssertNil(model.undoLabel)
+    XCTAssertTrue(model.dismissed.isEmpty)
+  }
+
+  @MainActor func testQueueNavigation() throws {
+    _ = NSApplication.shared
+    let model = InboxModel()
+    model.configure("demo")
+    model.grouping = .project
+    let down = try XCTUnwrap(
+      NSEvent.keyEvent(
+        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0,
+        context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+        keyCode: 125))
+    XCTAssertTrue(model.handle(down))
+    XCTAssertTrue(model.handle(down))
+    XCTAssertEqual(model.selected, model.items.last?.id)
+    model.select(.attention)
+    let row = try XCTUnwrap(model.visible.first)
+    model.inspect(row)
+    XCTAssertTrue(model.visible.isEmpty)
+    XCTAssertEqual(model.detail?.read, true)
+    XCTAssertFalse(model.handle(down))
+    XCTAssertTrue(model.back())
+    XCTAssertNil(model.detail)
+    XCTAssertFalse(model.back())
+  }
+
   @MainActor func testMenu() throws {
     _ = NSApplication.shared
     let model = InboxModel()
@@ -95,22 +165,33 @@ final class InboxTests: XCTestCase {
     model.open(model.visible[0])
     XCTAssertTrue(model.visible.isEmpty)
     model.filter = .saved
-    XCTAssertEqual(model.visible.count, 2)
+    XCTAssertEqual(model.visible.count, 1)
     model.search = "ICON"
     XCTAssertEqual(model.visible.count, 1)
     if let directory = ProcessInfo.processInfo.environment["CHEERS_RENDER_DIR"] {
       let path = URL(fileURLWithPath: directory)
-      NSApp.applicationIconImage = NSImage(
-        contentsOf: path.appendingPathComponent("../Cheers.icns"))
       for (name, appearance) in [
         ("light", NSAppearance.Name.aqua), ("dark", NSAppearance.Name.darkAqua),
         ("settings", NSAppearance.Name.aqua),
+        ("detail", NSAppearance.Name.darkAqua), ("choices", NSAppearance.Name.aqua),
+        ("selection", NSAppearance.Name.darkAqua), ("empty", NSAppearance.Name.aqua),
+        ("search", NSAppearance.Name.darkAqua),
       ] {
         model.configure("demo")
         model.settings = name == "settings"
+        if name == "detail" { model.inspect(model.items[0]) }
+        if name == "choices" { model.choosingFilter = true }
+        if name == "selection" { model.selected = model.items[1].id }
+        if name == "empty" { model.select(.dismissed) }
+        if name == "search" {
+          model.items[0].source = String(repeating: "Production ", count: 8)
+          model.items[0].title = String(repeating: "Long message ", count: 12)
+          model.searchVisible = true
+          model.search = "production"
+        }
         let host = NSHostingView(rootView: InboxView(model: model))
         let window = NSWindow(
-          contentRect: NSRect(x: 0, y: 0, width: 408, height: 550), styleMask: .borderless,
+          contentRect: NSRect(origin: .zero, size: host.fittingSize), styleMask: .borderless,
           backing: .buffered, defer: false)
         window.appearance = NSAppearance(named: appearance)
         window.contentView = host
