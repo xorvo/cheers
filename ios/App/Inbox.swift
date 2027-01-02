@@ -4,6 +4,7 @@ protocol InboxTransport {
   func fetch(revision: String?) async throws -> SharedSnapshot?
   func send(_ changes: [SharedChange]) async throws
   func question(_ command: QuestionRequest) async throws -> QuestionResult
+  func createInvite(name: String) async throws -> PairingCode
 }
 extension SharedAPI: InboxTransport {}
 
@@ -149,6 +150,11 @@ final class Inbox: ObservableObject {
       if syncing { refreshAfterSync = true } else { Task { await refresh() } }
     }
     return result
+  }
+
+  func createInvite(name: String) async throws -> PairingCode {
+    guard let api else { throw SharedAPIError("Connect to a server first.") }
+    return try await api.createInvite(name: name)
   }
 
   func openAlert(_ id: String?) {

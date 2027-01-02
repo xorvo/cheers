@@ -4,9 +4,10 @@ mod store;
 #[path = "../../Shared/web_link.rs"]
 mod web_link;
 
-use anyhow::{Result, bail, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use clap::{Args, Parser, Subcommand};
-use std::io::{self, IsTerminal, Read};
+use qrcodegen::{QrCode, QrCodeEcc};
+use std::io::{self, IsTerminal, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
@@ -74,6 +75,14 @@ enum Cloud {
         url: Option<String>,
         #[arg(long, requires = "url")]
         pin: Option<String>,
+    },
+    /// Show a single-use QR code to pair another device
+    Pair {
+        /// Name for the new device (1–100 characters)
+        name: String,
+        /// Print the raw QR invitation JSON instead of terminal QR art
+        #[arg(long)]
+        json: bool,
     },
     /// Show local device identity and pending count
     Status,
@@ -194,6 +203,26 @@ fn banner(message: &Send) -> Result<()> {
     Ok(())
 }
 
+fn print_qr(payload: &[u8]) -> Result<()> {
+    let code = QrCode::encode_binary(payload, QrCodeEcc::Medium)
+        .context("Pairing data is too long for a QR code.")?;
+    let range = -4..code.size() + 4;
+    let mut out = io::stdout().lock();
+    for y in range.clone().step_by(2) {
+        let mut row = String::from("\x1b[0;30;107m");
+        for x in range.clone() {
+            row.push(match (code.get_module(x, y), code.get_module(x, y + 1)) {
+                (true, true) => '█',
+                (true, false) => '▀',
+                (false, true) => '▄',
+                (false, false) => ' ',
+            });
+        }
+        writeln!(out, "{row}\x1b[0m")?;
+    }
+    Ok(())
+}
+
 fn pairing(url: Option<String>, pin: Option<String>) -> Result<Credentials> {
     ensure!(
         !io::stdin().is_terminal(),
@@ -278,6 +307,19 @@ fn run() -> Result<()> {
         Action::Cloud(command) => {
             match command {
                 Cloud::Connect { url, pin } => db.connect(pairing(url, pin)?)?,
+                Cloud::Pair { name, json } => {
+                    let payload = db.pair_client()?.create_invite(&name)?;
+                    if json {
+                        println!("{}", std::str::from_utf8(&payload)?);
+                    } else {
+                        print_qr(&payload)?;
+                        eprintln!(
+                            "Scan this code in Cheers on {}. Single-use, expires in 5 minutes.",
+                            name.trim()
+                        );
+                    }
+                    return Ok(());
+                }
                 Cloud::Disconnect { force } => db.disconnect(force)?,
                 Cloud::Sync => db.sync()?,
                 Cloud::Status => (),

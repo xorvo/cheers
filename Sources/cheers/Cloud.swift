@@ -112,6 +112,10 @@ enum CloudSync {
     try CloudSession().client()
   }
 
+  static func createInvite(name: String) async throws -> PairingCode {
+    try await CloudSession().client().createInvite(name: name)
+  }
+
   static func run() throws {
     try wait { try await CloudSession().sync() }
   }
@@ -120,7 +124,28 @@ enum CloudSync {
 struct Cloud: ParsableCommand {
   static let configuration = CommandConfiguration(
     abstract: "Manage a private shared Inbox. Other devices arrive silently.",
-    subcommands: [Connect.self, Status.self, Sync.self, Disconnect.self])
+    subcommands: [Connect.self, Pair.self, Status.self, Sync.self, Disconnect.self])
+
+  struct Pair: ParsableCommand {
+    static let configuration = CommandConfiguration(
+      abstract: "Show a single-use QR code to pair another device.")
+    @Argument(help: "Name for the new device (1–100 characters).") var name: String
+    @Flag(help: "Print the raw QR invitation JSON instead of terminal QR art.") var json = false
+
+    func run() throws {
+      let code = try CloudSync.wait { try await CloudSync.createInvite(name: name) }
+      if json {
+        print(code.qrPayload)
+      } else {
+        guard let art = PairingQR.terminalArt(for: code.qrPayload) else {
+          throw InboxError("Could not render QR code.")
+        }
+        print(art)
+        FileHandle.standardError.write(
+          Data("Scan this code in Cheers on \(code.name). Single-use, expires in 5 minutes.\n".utf8))
+      }
+    }
+  }
 
   struct Connect: ParsableCommand {
     static let configuration = CommandConfiguration(

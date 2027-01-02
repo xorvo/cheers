@@ -1,0 +1,20 @@
+<!-- Generated from design/icons/approved/status-attention.svg by scripts/icons.swift. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="26"
+    android:viewportHeight="26">
+  <group android:translateY="3.5">
+    <group
+        android:translateX="1"
+        android:translateY="1.5">
+      <path
+          android:fillColor="#FFFFFFFF"
+          android:fillType="evenOdd"
+          android:pathData="M13 3a7.3 7.3 0 1 0 0 10l-2.5-2.5a3.8 3.8 0 1 1 0-5Z" />
+    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M20 2H23V10H20Z M20 12H23V15H20Z" />
+  </group>
+</vector>

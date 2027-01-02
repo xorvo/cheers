@@ -1,0 +1,14 @@
+<!-- Generated from design/icons/approved/cue-dark.svg by scripts/icons.swift. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="100dp"
+    android:height="100dp"
+    android:viewportWidth="100"
+    android:viewportHeight="100">
+  <path
+      android:fillColor="#FF080908"
+      android:pathData="M0,0h100v100h-100z" />
+  <path
+      android:fillColor="#FFC1FC4C"
+      android:fillType="evenOdd"
+      android:pathData="M73.5 26.5a33 33 0 1 0 0 47L62 62a17 17 0 1 1 0-24Z M67 42h16v16H67Z" />
+</vector>

@@ -1,6 +1,6 @@
 # One Inbox for your devices
 
-A [personal Cheers server](../server/README.md) connects your Mac, Linux machines and iPhone over a LAN or private VPN. Each installation has its own token and full access to the shared queue. Pair only your own trusted devices. Sharing starts with new Cheers history. Existing private items and notifications from other apps stay on the original device.
+A [personal Cheers server](../server/README.md) connects your Mac, Linux machines, iPhone and Android devices over a LAN or private VPN. Each installation has its own token and full access to the shared queue. Pair only your own trusted devices. Sharing starts with new Cheers history. Existing private items and notifications from other apps stay on the original device.
 
 ## Pair a Mac or Linux machine
 
@@ -14,7 +14,13 @@ cheers cloud sync
 
 The pipe keeps the token out of command arguments and shell history. This example uses the default `cheers.sqlite3` database and the certificate from the server guide. Alternatively, paste the [private pairing JSON](../server/README.md#pair-with-json) into **Settings → Shared Inbox** on Mac. Verify the server address before choosing **Connect and share new history**.
 
-For [iPhone](../ios/README.md#connect), generate a one-time QR code on the server. In Cheers, select **Scan QR Code**, verify the address and tap **Connect**.
+For [iPhone](../ios/README.md#connect) or [Android](../android/README.md#connect), generate a one-time QR code either on the server (`cheers-server pair --qr`) or from any already-paired Cheers client:
+
+- **Mac menu bar:** open **Settings → Shared Inbox → Pair a new device**.
+- **Mac or Linux CLI:** run `cheers cloud pair "Z Fold 8"`.
+- **iPhone or Android:** open **… → Settings → Pair a new device**.
+
+In Cheers on the new device, select **Scan QR Code**, verify the address and tap **Connect**. Each code is single-use, expires after five minutes, and issues a separate revocable device token.
 
 ## Keep devices in sync
 
@@ -23,6 +29,7 @@ For [iPhone](../ios/README.md#connect), generate a one-time QR code on the serve
 | Mac | Run `cheers inbox --background` at login. The helper sends changes and checks for updates about every ten seconds. When closed, use `cheers cloud sync`. |
 | Linux | Shared sends, edits and history reads trigger a sync. An [optional user timer](../linux/README.md#offline-use-and-automation) retries in the background. |
 | iPhone | The app refreshes while active and on opening an alert. [Swipe right to dismiss locally](../ios/README.md#use-the-inbox) or left to mute a source on this phone. Pull down to refresh. [Push alerts](../ios/README.md#notifications) start off. |
+| Android | The app refreshes while active and on opening an alert, with the same swipe, filter, reply, and sound experience as iPhone. Optional [background alerts](../android/README.md#notifications) poll directly over LAN or VPN without cloud push. |
 
 Desktop clients receive remote items silently. On a Mac, group by device or filter by sender in the menu bar. If manual sync works but the menu helper stays offline, check **System Settings → Privacy & Security → Local Network**. Terminal and the helper may need separate access.
 

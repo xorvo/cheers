@@ -626,8 +626,28 @@ private struct SharedSettings: View {
   @ObservedObject var model: InboxModel
   @State private var pairing = ""
   @State private var confirm = false
+  @State private var showPairNew = false
+  @State private var newDeviceName = ""
+  @State private var inviteCode: PairingCode?
+  @State private var inviteLoading = false
+  @State private var inviteError: String?
   private var connection: SharedConnection? {
     try? JSONDecoder().decode(SharedConnection.self, from: Data(pairing.utf8))
+  }
+
+  private func generateInvite() {
+    let name = newDeviceName.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard PairingCode.validDeviceName(name), !inviteLoading else { return }
+    inviteLoading = true
+    inviteError = nil
+    Task {
+      defer { inviteLoading = false }
+      do {
+        inviteCode = try await CloudSync.createInvite(name: name)
+      } catch {
+        inviteError = error.localizedDescription
+      }
+    }
   }
 
   var body: some View {
@@ -645,10 +665,38 @@ private struct SharedSettings: View {
               isPresented: $confirm
             ) {
               Button("Disconnect", role: .destructive) {
+                inviteCode = nil
+                showPairNew = false
                 model.performCloud { try CloudSync.disconnect() }
               }
             }
         }.disabled(model.syncing)
+        DisclosureGroup("Pair a new device", isExpanded: $showPairNew) {
+          VStack(alignment: .leading, spacing: 8) {
+            TextField("Device name (e.g. Z Fold 8)", text: $newDeviceName)
+              .onSubmit { generateInvite() }
+            HStack {
+              Button(inviteCode == nil ? "Show QR Code" : "New Code") {
+                generateInvite()
+              }
+              .disabled(inviteLoading || !PairingCode.validDeviceName(newDeviceName))
+              if inviteLoading { ProgressView().controlSize(.small) }
+            }
+            if let inviteError {
+              Text(inviteError).font(.caption).foregroundStyle(.orange)
+            }
+            if let code = inviteCode {
+              VStack(spacing: 6) {
+                PairingQRImage(payload: code.qrPayload, size: 184)
+                Text("Scan in Cheers on \(code.name)").font(.caption.weight(.medium))
+                PairingCountdownText(expires: code.expires).font(.caption2)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.top, 4)
+            }
+          }
+          .padding(.vertical, 4)
+        }
       } else {
         Text(
           "Pair with your own server to share new notifications. Existing history stays on this Mac."

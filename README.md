@@ -22,11 +22,11 @@ curl -fsSL https://github.com/xorvo/cheers/releases/latest/download/install.sh |
 
 The installer writes `~/.local/bin/cheers`. Add that directory to your `PATH` if needed. On a desktop, `cheers "Build finished"` uses `notify-send`. On a headless host, use `cheers send --inbox-only "Build finished"`. See [Linux and Omarchy](linux/README.md) for architectures, checksums and offline sync.
 
-### Shared Inbox and iPhone
+### Shared Inbox, iPhone and Android
 
 1. [Set up the server](server/README.md) on a Linux host or Raspberry Pi on your LAN or private VPN. Install the server binary with the same installer using `sh -s -- server`.
 2. [Pair each Mac or Linux machine](docs/shared-inbox.md) with a separate device token. Only new Cheers history is shared. Remote items arrive silently on desktops.
-3. [Pair an iPhone](ios/README.md#connect) by scanning a one-time QR code. Cheers for iOS 17+ is available through internal TestFlight or a [build from source](ios/README.md#build-and-test). Push alerts are opt-in, with private previews and silent sound settings by default.
+3. Pair an [iPhone](ios/README.md#connect) or [Android phone](android/README.md#connect) by scanning a one-time QR code. Cheers for iOS 17+ is available through internal TestFlight or a [build from source](ios/README.md#build-and-test); Cheers for Android 8+ is available as a GitHub release APK or a [build from source](android/README.md#build-and-test). Alerts are opt-in, with private previews and silent sound settings by default.
 
 ## Send from scripts and agents
 

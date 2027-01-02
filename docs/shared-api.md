@@ -14,6 +14,16 @@ The invitation contains 32 random bytes encoded as unpadded base64url. It expire
 
 Expired, unknown or previously used invitations and device tokens receive HTTP 401 at the pairing endpoint. Invitations cannot read or change the inbox. Keep codes private until used or expired.
 
+### Client-initiated pairing invitations
+
+Any already-paired device can request a single-use invitation for a new device via an authenticated `POST /v1/invites` (Content-Length required, up to 4 KiB):
+
+```json
+{"name":"Z Fold 8"}
+```
+
+Device names must be 1–100 printable characters without control characters or non-space whitespace. Success returns HTTP 200 with `{"invite":"BASE64URL_SECRET","expires":1798200000}` (five-minute TTL). The calling client combines its own HTTPS `endpoint`, `pin`, and the returned `invite` into the standard QR pairing payload above. Active invites are capped at 32; expired entries are pruned automatically. Older servers return HTTP 404.
+
 ## iPhone alert preferences
 
 An authenticated `POST /v1/push` replaces the calling device’s settings. Send a JSON body up to 128 KiB with a Content-Length header.

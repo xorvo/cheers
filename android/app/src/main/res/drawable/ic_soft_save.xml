@@ -1,0 +1,14 @@
+<!-- Generated from design/icons/approved/soft/save.svg by scripts/icons.swift. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:fillColor="#00000000"
+      android:pathData="M6 6Q6 3 9 3H15Q18 3 18 6V20.5L13.5 17Q12 15.8 10.5 17L6 20.5Z"
+      android:strokeColor="#FFFFFFFF"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:strokeWidth="1.8" />
+</vector>

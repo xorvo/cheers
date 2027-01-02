@@ -261,14 +261,55 @@ func aiff(_ samples: [Int16]) -> Data {
   return data
 }
 
+func wav(_ samples: [Int16]) -> Data {
+  var data = Data()
+  func write<T: FixedWidthInteger>(_ value: T) {
+    withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) }
+  }
+  let bytes = UInt32(samples.count * 2)
+  data.append(contentsOf: "RIFF".utf8)
+  write(bytes + 36)
+  data.append(contentsOf: "WAVEfmt ".utf8)
+  write(UInt32(16))
+  write(UInt16(1)) // PCM
+  write(UInt16(1)) // mono
+  write(UInt32(rate))
+  write(UInt32(rate * 2)) // byte rate
+  write(UInt16(2)) // block align
+  write(UInt16(16)) // bits per sample
+  data.append(contentsOf: "data".utf8)
+  write(bytes)
+  samples.map(\.littleEndian).withUnsafeBytes { data.append(contentsOf: $0) }
+  return data
+}
+
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 var arguments = CommandLine.arguments.dropFirst()
 let gestures = arguments.first == "--gestures"
-if gestures { arguments = arguments.dropFirst() }
+let android = arguments.first == "--android"
+if gestures || android { arguments = arguments.dropFirst() }
 let directory = arguments.first.map { URL(fileURLWithPath: $0) }
-  ?? root.appendingPathComponent(gestures ? "design/sounds" : "Sounds")
+  ?? root.appendingPathComponent(
+    android ? "android/app/src/main/res/raw" : (gestures ? "design/sounds" : "Sounds"))
 try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-if gestures {
+let designs: [(String, () -> [Int16])] = [
+  ("Pebble", pebble), ("Bloom", bloom), ("Clink", clink), ("Pop", pop),
+  ("Success", success), ("Failure", failure), ("Knock", knock), ("Drift", drift),
+]
+if android {
+  for (name, render) in designs {
+    let target = directory.appendingPathComponent("alert_\(name.lowercased()).wav")
+    try wav(render()).write(to: target, options: .atomic)
+    print(target.lastPathComponent)
+  }
+  let sourceDir = root.appendingPathComponent("design/sounds")
+  for name in ["Felt", "Octave", "Lift", "Drop", "SoftC", "Pulse"] {
+    let source = sourceDir.appendingPathComponent(name + ".wav")
+    let target = directory.appendingPathComponent("gesture_\(name.lowercased()).wav")
+    try Data(contentsOf: source).write(to: target, options: .atomic)
+    print(target.lastPathComponent)
+  }
+} else if gestures {
   // Preserve the exact mix that was approved in the sound review.
   let rounds = root.appendingPathComponent("design/prototype/rounds")
   for (name, source) in [
@@ -281,10 +322,6 @@ if gestures {
     print(target.lastPathComponent)
   }
 } else {
-  let designs: [(String, () -> [Int16])] = [
-    ("Pebble", pebble), ("Bloom", bloom), ("Clink", clink), ("Pop", pop),
-    ("Success", success), ("Failure", failure), ("Knock", knock), ("Drift", drift),
-  ]
   for (name, render) in designs {
     let target = directory.appendingPathComponent(name + ".aiff")
     try aiff(render()).write(to: target, options: .atomic)

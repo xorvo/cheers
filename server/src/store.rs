@@ -21,6 +21,7 @@ use uuid::Uuid;
 const MAX_UNSAVED: u32 = 2000;
 const MAX_AGE: f64 = 30. * 86_400.;
 const MAX_ITEM: usize = 64 * 1024;
+const MAX_INVITES: u32 = 32;
 
 pub fn open(path: &Path) -> Result<Connection> {
     let db = Connection::open(path)?;
@@ -50,13 +51,29 @@ fn new_secret(name: &str) -> Result<String> {
 }
 
 pub fn create_invite(db: &Connection, name: &str) -> Result<String> {
+    let (invite, _) = create_invite_with_expiry(db, name)?;
+    Ok(invite)
+}
+
+fn create_invite_with_expiry(db: &Connection, name: &str) -> Result<(String, i64)> {
     let invite = new_secret(name)?;
+    let hash = digest(&invite);
     db.execute("DELETE FROM invites WHERE expires <= unixepoch()", [])?;
     db.execute(
         "INSERT INTO invites (digest,name,expires) VALUES (?,?,unixepoch()+300)",
-        params![digest(&invite), name],
+        params![hash, name],
     )?;
-    Ok(invite)
+    db.execute(
+        "DELETE FROM invites WHERE rowid IN (
+            SELECT rowid FROM invites ORDER BY rowid DESC LIMIT -1 OFFSET ?)",
+        [MAX_INVITES],
+    )?;
+    let expires: i64 = db.query_row(
+        "SELECT expires FROM invites WHERE digest=?",
+        [hash],
+        |row| row.get(0),
+    )?;
+    Ok((invite, expires))
 }
 
 pub fn add_device(db: &Connection, name: &str) -> Result<String> {
@@ -292,10 +309,17 @@ fn apply(
 
 pub enum Request<'a> {
     Pair,
+    Invite(&'a [u8]),
     Push(&'a [u8], bool),
     Changes(&'a [u8], bool),
     Snapshot(Option<&'a str>, bool),
     Question(&'a [u8], bool),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InviteRequest {
+    name: String,
 }
 
 pub fn transact(
@@ -326,6 +350,13 @@ pub fn transact(
         )
         .optional()?
         .ok_or(Failure::Unauthorized)?;
+    if let Request::Invite(raw) = request {
+        let req: InviteRequest = serde_json::from_slice(raw).map_err(|_| Failure::Invalid)?;
+        let (invite, expires) =
+            create_invite_with_expiry(&tx, &req.name).map_err(|_| Failure::Invalid)?;
+        tx.commit()?;
+        return Ok(Some(json!({"invite": invite, "expires": expires})));
+    }
     if let Request::Push(raw, enabled) = request {
         let result = push::configure(&tx, &id, raw, enabled);
         // When the service is disabled, discard any old subscription so a

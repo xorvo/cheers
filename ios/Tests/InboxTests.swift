@@ -61,6 +61,11 @@ private actor TestServer: InboxTransport {
     }
     return QuestionResult(id: id, state: .answered, accepted: true, answer: nil)
   }
+  func createInvite(name: String) async throws -> PairingCode {
+    PairingCode(
+      name: name, endpoint: "https://example.test", pin: "",
+      invite: String(repeating: "a", count: 43), expires: Date.now.timeIntervalSince1970 + 300)
+  }
   func send(_ changes: [SharedChange]) async throws {
     sent += changes
     snapshot.items[0].read = true

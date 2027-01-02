@@ -42,6 +42,11 @@ struct ConnectionView: View {
             if let error = inbox.error { Text(error).foregroundStyle(.red) }
             Button("Sync now", image: .softSync) { Task { await inbox.refresh() } }.disabled(
               inbox.syncing)
+            NavigationLink {
+              PairNewDeviceView(inbox: inbox)
+            } label: {
+              Label("Pair a new device", systemImage: "qrcode")
+            }
           }
         }
         Section {

@@ -220,6 +220,10 @@ struct SharedAPI {
       throw SharedAPIError("Questions require Cheers server 3.4 or newer.")
     case 400 where url.lastPathComponent == "questions":
       throw SharedAPIError("Invalid question or reply. Check the length and choices.")
+    case 404 where url.lastPathComponent == "invites":
+      throw SharedAPIError("Pairing from a client requires a newer Cheers server.")
+    case 400 where url.lastPathComponent == "invites":
+      throw SharedAPIError("Use a printable device name of 1–100 characters.")
     case let code?: throw SharedAPIError("The inbox server returned HTTP \(code).")
     default: throw SharedAPIError("Unexpected response from the inbox server.")
     }
@@ -386,5 +390,61 @@ extension SharedAPI {
       throw SharedAPIError("Unexpected question ID.")
     }
     return result
+  }
+}
+
+struct PairingCode: Equatable {
+  let name: String
+  let endpoint: String
+  let pin: String
+  let invite: String
+  let expires: Double
+
+  var qrPayload: String {
+    struct Payload: Encodable {
+      let endpoint: String
+      let pin: String
+      let invite: String
+    }
+    let encoder = JSONEncoder()
+    encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+    let data = (try? encoder.encode(Payload(endpoint: endpoint, pin: pin, invite: invite))) ?? Data()
+    return String(decoding: data, as: UTF8.self)
+  }
+
+  static func validDeviceName(_ name: String) -> Bool {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty, trimmed.count <= 100 else { return false }
+    return trimmed.unicodeScalars.allSatisfy { scalar in
+      scalar.properties.generalCategory != .control
+        && (scalar == " " || !scalar.properties.isWhitespace)
+    }
+  }
+}
+
+extension SharedAPI {
+  func createInvite(name: String) async throws -> PairingCode {
+    let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard PairingCode.validDeviceName(trimmed) else {
+      throw SharedAPIError("Use a printable device name of 1–100 characters.")
+    }
+    guard base.scheme == "https" else {
+      throw SharedAPIError("QR pairing requires an HTTPS server.")
+    }
+    struct RequestBody: Encodable { let name: String }
+    struct Reply: Decodable {
+      let invite: String
+      let expires: Double
+    }
+    guard let data = try await request(
+      base.appendingPathComponent("v1/invites"), body: JSONEncoder().encode(RequestBody(name: trimmed))),
+      let reply = try? JSONDecoder().decode(Reply.self, from: data),
+      reply.invite.utf8.count == 43,
+      reply.invite.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == "_") })
+    else { throw SharedAPIError("The server didn’t return a valid pairing code.") }
+    let endpoint = base.absoluteString.hasSuffix("/")
+      ? String(base.absoluteString.dropLast()) : base.absoluteString
+    return PairingCode(
+      name: trimmed, endpoint: endpoint, pin: pin, invite: reply.invite, expires: reply.expires)
   }
 }

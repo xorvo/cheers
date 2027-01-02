@@ -21,6 +21,19 @@ final class PairingTests: XCTestCase {
     XCTAssertEqual(trusted.pin, "")
   }
 
+  func testGeneratedPairingCodeRoundTripsThroughScannerAndQRImage() throws {
+    let pin = String(repeating: "b4", count: 32)
+    let generated = PairingCode(
+      name: "Z Fold 8", endpoint: "https://192.168.1.20:8743", pin: pin,
+      invite: String(repeating: "c", count: 41) + "-_", expires: 1_800_000_000)
+    let scanned = try PairingInvite(scanned: generated.qrPayload)
+    XCTAssertEqual(scanned.endpoint, generated.endpoint)
+    XCTAssertEqual(scanned.pin, generated.pin)
+    let image = try XCTUnwrap(PairingQR.cgImage(for: generated.qrPayload))
+    XCTAssertGreaterThan(image.width, 100)
+    XCTAssertEqual(image.width, image.height)
+  }
+
   func testRejectsUnrelatedCodesAndUnsafePairingDetails() throws {
     for text in [
       "https://example.com", "{}", try payload(endpoint: "http://localhost"),

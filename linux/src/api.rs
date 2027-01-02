@@ -125,9 +125,15 @@ pub struct Snapshot {
     pub items: Vec<Item>,
 }
 
+#[derive(Deserialize)]
+struct InviteReply {
+    invite: String,
+}
+
 pub struct Client {
     agent: ureq::Agent,
     base: String,
+    pin: String,
     authorization: String,
 }
 
@@ -156,12 +162,14 @@ impl Client {
         let mut builder = ureq::AgentBuilder::new()
             .redirects(0)
             .timeout(Duration::from_secs(8));
+        let mut normalized_pin = String::new();
         if !config.pin.is_empty() {
             let pin = config.pin.replace(':', "").to_ascii_lowercase();
             ensure!(
                 pin.len() == 64 && pin.bytes().all(|b| b.is_ascii_hexdigit()),
                 "Expected a SHA-256 certificate fingerprint."
             );
+            normalized_pin = pin.clone();
             // Use the same small TLS provider as the server and ureq.
             #[allow(deprecated)]
             let provider = ring::default_provider();
@@ -179,6 +187,7 @@ impl Client {
         Ok(Self {
             agent: builder.build(),
             base: url.as_str().trim_end_matches('/').to_owned(),
+            pin: normalized_pin,
             authorization: format!("Bearer {}", config.token),
         })
     }
@@ -225,6 +234,49 @@ impl Client {
             "Unexpected question ID."
         );
         Ok(result)
+    }
+
+    pub fn create_invite(&self, name: &str) -> Result<Vec<u8>> {
+        let trimmed = name.trim();
+        ensure!(
+            !trimmed.is_empty()
+                && trimmed.chars().count() <= 100
+                && !trimmed
+                    .chars()
+                    .any(|c| c.is_control() || (c != ' ' && c.is_whitespace())),
+            "Use a printable device name of 1–100 characters."
+        );
+        ensure!(
+            self.base.starts_with("https://"),
+            "QR pairing requires an HTTPS server."
+        );
+        let body = serde_json::to_vec(&serde_json::json!({"name": trimmed}))?;
+        let response = match self.request("POST", "/v1/invites").send_bytes(&body) {
+            Ok(response) => response,
+            Err(ureq::Error::Status(404, _)) => {
+                bail!("Pairing from a client requires a newer Cheers server.")
+            }
+            Err(ureq::Error::Status(400, _)) => {
+                bail!("Use a printable device name of 1–100 characters.")
+            }
+            Err(ureq::Error::Status(code, _)) => bail!("Server returned HTTP {code}."),
+            Err(ureq::Error::Transport(error)) => return Err(error.into()),
+        };
+        ensure!(response.status() == 200, "Missing pairing response.");
+        let reply: InviteReply = serde_json::from_reader(response.into_reader())?;
+        ensure!(
+            reply.invite.len() == 43
+                && reply
+                    .invite
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_'),
+            "The server did not return a valid pairing code."
+        );
+        Ok(serde_json::to_vec(&serde_json::json!({
+            "endpoint": self.base,
+            "pin": self.pin,
+            "invite": reply.invite,
+        }))?)
     }
 
     pub fn send(&self, operations: &[String]) -> Result<()> {

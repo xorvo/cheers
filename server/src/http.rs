@@ -68,12 +68,12 @@ async fn dispatch(
                 .map_err(|_| S::BAD_REQUEST)?;
             None
         }
-        (&Method::POST, path @ ("/v1/changes" | "/v1/push" | "/v1/questions")) => {
+        (&Method::POST, path @ ("/v1/changes" | "/v1/push" | "/v1/questions" | "/v1/invites")) => {
             // Leave room for the device list, source sound overrides and source mutes.
-            let limit = if path != "/v1/changes" {
-                128 * 1024
-            } else {
-                LIMIT
+            let limit = match path {
+                "/v1/changes" => LIMIT,
+                "/v1/invites" => 4 * 1024,
+                _ => 128 * 1024,
             };
             let size = parts
                 .headers
@@ -102,6 +102,7 @@ async fn dispatch(
             Some(raw) if parts.uri.path() == "/v1/questions" => {
                 store::Request::Question(raw, push_enabled)
             }
+            Some(raw) if parts.uri.path() == "/v1/invites" => store::Request::Invite(raw),
             Some(raw) => store::Request::Changes(raw, push_enabled),
             None if parts.method == Method::POST => store::Request::Pair,
             None => store::Request::Snapshot(revision.as_deref(), questions),

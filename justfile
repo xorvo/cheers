@@ -24,13 +24,30 @@ test:
 test-live:
     make build && SEND=1 ./test.sh
 
-# Tag the tested main commit and start publication.
-release version=stable:
+# Build the Android release APK.
+android-build:
+    cd android && ./gradlew assembleRelease
+
+# Run the Android unit tests.
+android-test:
+    cd android && ./gradlew testDebugUnitTest
+
+# Verify version and design-token parity across all platforms.
+check-parity version=stable:
     #!/usr/bin/env bash
     set -euo pipefail
     version={{quote(version)}}
     [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$version" = "$(make -s version)" ]]
     grep -Fx "version=$version" scripts/install.sh
+    grep -Eq "^[[:space:]]*MARKETING_VERSION:[[:space:]]*\"$version\"$" ios/project.yml
+    swift design/generate.swift --check
+
+# Tag the tested main commit and start publication.
+release version=stable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version={{quote(version)}}
+    just check-parity "$version"
     test "$(git branch --show-current)" = main
     test -z "$(git status --porcelain)" || { echo "Commit or stash changes before releasing."; exit 1; }
     git fetch origin main --tags
@@ -41,6 +58,7 @@ release version=stable:
     fi
     make test
     make test-shared
+    just android-test
     test -z "$(git status --porcelain)"
     git tag -a "v$version" -m "Release Cheers $version"
     git push origin "refs/tags/v$version"
@@ -52,10 +70,11 @@ sha version=stable:
     set -eo pipefail
     curl -fsSL "https://github.com/xorvo/cheers/archive/refs/tags/v"{{quote(version)}}".tar.gz" | shasum -a 256
 
-# Regenerate the bundled notification sounds.
+# Regenerate the bundled notification and gesture sounds for all platforms.
 sounds:
     swift scripts/make_sounds.swift
     swift scripts/make_sounds.swift --gestures
+    swift scripts/make_sounds.swift --android
 
 # Audition all bundled sounds.
 play-sounds:

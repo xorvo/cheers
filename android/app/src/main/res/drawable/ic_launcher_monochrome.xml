@@ -1,0 +1,17 @@
+<!-- Generated from design/icons/approved/cue.svg by scripts/icons.swift. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+  <group
+      android:scaleX="0.72"
+      android:scaleY="0.72"
+      android:translateX="18"
+      android:translateY="18">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M73.5 26.5a33 33 0 1 0 0 47L62 62a17 17 0 1 1 0-24Z M67 42h16v16H67Z" />
+  </group>
+</vector>

@@ -614,6 +614,43 @@ fn qr_pairing_requires_https_and_supports_system_trust() {
 }
 
 #[test]
+fn paired_device_can_create_single_use_invite_for_new_device() {
+    let s = Service::start_with_tls(true);
+    let body = json!({"name": "Z Fold 8"}).to_string();
+    s.request("/v1/invites", "", Some(&body), 401);
+    s.request("/v1/invites", "wrong", Some(&body), 401);
+    s.request("/v1/invites", &s.first, None, 404);
+    for bad in [
+        "{}".to_string(),
+        json!({"name": ""}).to_string(),
+        json!({"name": "   "}).to_string(),
+        json!({"name": "x".repeat(101)}).to_string(),
+        json!({"name": "bad\nname"}).to_string(),
+        json!({"name": "ok", "extra": true}).to_string(),
+    ] {
+        s.request("/v1/invites", &s.first, Some(&bad), 400);
+    }
+
+    let created = s.request("/v1/invites", &s.first, Some(&body), 200);
+    let invite = created["invite"].as_str().unwrap();
+    assert_eq!(invite.len(), 43);
+    assert!(created["expires"].as_i64().unwrap() > 0);
+    // Invites cannot read the inbox directly.
+    s.request("/v1/inbox", invite, None, 401);
+
+    let paired = s.request("/v1/pair", invite, Some(""), 200);
+    let device_token = paired["token"].as_str().unwrap();
+    assert_ne!(device_token, invite);
+    // Single-use: second redemption must fail.
+    s.request("/v1/pair", invite, Some(""), 401);
+
+    let snapshot = s.request("/v1/inbox", device_token, None, 200);
+    assert_eq!(snapshot["device"]["name"], "Z Fold 8");
+    let first_snapshot = s.request("/v1/inbox", &s.first, None, 200);
+    assert_ne!(snapshot["device"]["id"], first_snapshot["device"]["id"]);
+}
+
+#[test]
 fn push_registration_is_authenticated_and_optional() {
     let s = Service::start_with_tls(true);
     let mut registration = json!({

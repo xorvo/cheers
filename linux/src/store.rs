@@ -358,6 +358,10 @@ impl Store {
         Client::new(&self.credentials()?)
     }
 
+    pub fn pair_client(&self) -> Result<Client> {
+        Client::new(&self.credentials()?)
+    }
+
     pub fn sync(&mut self) -> Result<()> {
         let _lock = self.lock()?;
         let device = device(&self.db)?.context("Run cheers cloud connect first.")?;

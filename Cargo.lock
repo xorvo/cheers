@@ -133,11 +133,12 @@ checksum = "613afe47fcd5fac7ccf1db93babcb082c5994d996f20b8b159f2ad1658eb5724"
 
 [[package]]
 name = "cheers-linux"
-version = "3.4.1"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "clap",
  "libc",
+ "qrcodegen",
  "rusqlite",
  "rustls",
  "serde",
@@ -152,7 +153,7 @@ dependencies = [
 
 [[package]]
 name = "cheers-server"
-version = "3.4.1"
+version = "3.5.0"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -179,7 +180,7 @@ dependencies = [
 
 [[package]]
 name = "cheers-shared-tests"
-version = "3.4.1"
+version = "3.5.0"
 dependencies = [
  "serde_json",
  "tempfile",
